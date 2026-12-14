@@ -15,7 +15,11 @@ const { generateTableQrPdf } = require('../utils/pdfGenerator');
 const router = express.Router();
 
 function getFrontendBaseUrl(req) {
-  return process.env.FRONTEND_URL || req.headers.origin || 'http://localhost:3000';
+  const defaultOrigin =
+    process.env.NODE_ENV === 'production'
+      ? 'https://karandeep-hotel.onrender.com'
+      : 'http://localhost:3000';
+  return process.env.FRONTEND_URL || req.headers.origin || defaultOrigin;
 }
 
 // PUBLIC: Resolve table QR token strictly from backend DB + HMAC signature

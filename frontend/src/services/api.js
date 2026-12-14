@@ -1,11 +1,16 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
-export const BACKEND_ORIGIN = process.env.REACT_APP_BACKEND_ORIGIN || 'http://localhost:5000';
+const DEFAULT_ORIGIN =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')
+    ? 'https://karandeep-hotel-server.onrender.com'
+    : 'http://localhost:5000';
+
+export const BACKEND_ORIGIN = process.env.REACT_APP_BACKEND_ORIGIN || DEFAULT_ORIGIN;
+const API_BASE_URL = process.env.REACT_APP_API_URL || `${BACKEND_ORIGIN}/api`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 20000,
+  timeout: 25000,
 });
 
 api.interceptors.request.use((config) => {

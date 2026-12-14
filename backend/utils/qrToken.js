@@ -34,7 +34,11 @@ function verifyTableQrTokenFormat(table, incomingToken) {
 }
 
 function buildDineInUrl(qrToken, baseUrl) {
-  const frontendBase = (baseUrl || process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const defaultOrigin =
+    process.env.NODE_ENV === 'production'
+      ? 'https://karandeep-hotel.onrender.com'
+      : 'http://localhost:3000';
+  const frontendBase = (baseUrl || process.env.FRONTEND_URL || defaultOrigin).replace(/\/$/, '');
   return `${frontendBase}/dine-in?tableToken=${encodeURIComponent(qrToken)}`;
 }
 

@@ -1,0 +1,42 @@
+# Render Deployment Blueprint (KaranDeep)
+# Backend URL:  https://karandeep-hotel-server.onrender.com
+# Frontend URL: https://karandeep-hotel.onrender.com
+
+services:
+  - type: web
+    name: karandeep-hotel-server
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOW_EMBEDDED_MONGO
+        value: "false"
+      - key: FRONTEND_URL
+        value: https://karandeep-hotel.onrender.com
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: QR_HMAC_SECRET
+        sync: false
+
+  - type: web
+    name: karandeep-hotel
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install --legacy-peer-deps && npm run build
+    staticPublishPath: build
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: REACT_APP_API_URL
+        value: https://karandeep-hotel-server.onrender.com/api
+      - key: REACT_APP_SOCKET_URL
+        value: https://karandeep-hotel-server.onrender.com
+      - key: REACT_APP_BACKEND_ORIGIN
+        value: https://karandeep-hotel-server.onrender.com

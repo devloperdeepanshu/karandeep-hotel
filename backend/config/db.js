@@ -10,7 +10,7 @@ async function connectDB() {
 
   try {
     await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 2500,
+      serverSelectionTimeoutMS: allowEmbedded ? 4500 : 10000,
     });
     console.log(`[MongoDB] Connected to external MongoDB: ${mongoUri}`);
     return mongoose.connection;

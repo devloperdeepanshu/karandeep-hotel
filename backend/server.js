@@ -26,10 +26,12 @@ const settingsRoutes = require('./routes/settingsRoutes');
 const whatsappRoutes = require('./routes/whatsappRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 const allowedOrigins = [
-  process.env.FRONTEND_URL || 'http://localhost:3000',
+  process.env.FRONTEND_URL || 'https://karandeep-hotel.onrender.com',
+  'https://karandeep-hotel.onrender.com',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'capacitor://localhost',

@@ -90,7 +90,11 @@ function formatMoney(amount) {
 function buildOrderConfirmationText(order, settings) {
   const brand = settings?.restaurantName || 'KARANDEEP';
   const tagline = settings?.tagline || 'An Experience Beyond Dining.';
-  const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const defaultOrigin =
+    process.env.NODE_ENV === 'production'
+      ? 'https://karandeep-hotel.onrender.com'
+      : 'http://localhost:3000';
+  const frontendUrl = (process.env.FRONTEND_URL || defaultOrigin).replace(/\/$/, '');
   const guestName = order.customerInfo?.name || 'Guest';
   const modeLabel =
     order.orderType === 'DINE_IN'
