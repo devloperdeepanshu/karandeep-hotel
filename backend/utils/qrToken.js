@@ -22,15 +22,18 @@ function generateTableQrCredentials(tableNumber, qrVersion = 1) {
 
 function verifyTableQrTokenFormat(table, incomingToken) {
   if (!table || !incomingToken || typeof incomingToken !== 'string') return false;
-  const parts = incomingToken.trim().split('.');
+  const trimmed = incomingToken.trim();
+  const parts = trimmed.split('.');
   if (parts.length !== 2) return false;
   const [opaqueId, providedSig] = parts;
-  const expectedSig = signTokenPayload(opaqueId, table.tableNumber, table.qrVersion || 1);
-  if (providedSig.length !== expectedSig.length) return false;
-  const sigMatch = crypto.timingSafeEqual(Buffer.from(providedSig), Buffer.from(expectedSig));
-  if (!sigMatch) return false;
-  if (incomingToken.trim().length !== table.qrToken.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(incomingToken.trim()), Buffer.from(table.qrToken));
+  if (!/^[a-f0-9]{24}$/i.test(opaqueId) || !/^[a-f0-9]{28}$/i.test(providedSig)) {
+    return false;
+  }
+  if (!table.qrToken || trimmed.length !== table.qrToken.length) return false;
+  const tokenMatch = crypto.timingSafeEqual(Buffer.from(trimmed), Buffer.from(table.qrToken));
+  if (!tokenMatch) return false;
+  if (!table.qrSignature || providedSig.length !== table.qrSignature.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(providedSig), Buffer.from(table.qrSignature));
 }
 
 function buildDineInUrl(qrToken, baseUrl) {
