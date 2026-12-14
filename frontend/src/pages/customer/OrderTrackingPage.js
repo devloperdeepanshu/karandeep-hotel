@@ -1,0 +1,332 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  Clock,
+  CheckCircle2,
+  ChefHat,
+  UtensilsCrossed,
+  Truck,
+  Download,
+  Search,
+  XCircle,
+  MessageCircle,
+} from 'lucide-react';
+import api, { BACKEND_ORIGIN } from '../../services/api';
+import { getSocket } from '../../services/socket';
+import LuxuryLoader from '../../components/common/LuxuryLoader';
+import { formatINR, formatDateTime, padTableNumber } from '../../utils/format';
+
+function OrderTrackingPage() {
+  const { orderNumber } = useParams();
+  const navigate = useNavigate();
+  const [lookupInput, setLookupInput] = useState(orderNumber || '');
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(Boolean(orderNumber));
+  const [error, setError] = useState('');
+  const [recentOrders, setRecentOrders] = useState([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('karandeep_recent_orders') || '[]');
+      setRecentOrders(Array.isArray(saved) ? saved : []);
+    } catch (_e) {}
+  }, []);
+
+  const fetchOrder = useCallback(async (num) => {
+    if (!num) return;
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get(`/orders/track/${encodeURIComponent(num.trim())}`);
+      setOrder(data.order);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Order not found');
+      setOrder(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (orderNumber) {
+      setLookupInput(orderNumber);
+      fetchOrder(orderNumber);
+    }
+  }, [orderNumber, fetchOrder]);
+
+  useEffect(() => {
+    if (!order?.orderNumber) return undefined;
+    const socket = getSocket();
+    socket.emit('join:order', order.orderNumber);
+
+    const onUpdated = (updatedOrder) => {
+      if (updatedOrder && updatedOrder.orderNumber === order.orderNumber) {
+        setOrder(updatedOrder);
+      }
+    };
+    socket.on('order:updated', onUpdated);
+    return () => {
+      socket.off('order:updated', onUpdated);
+    };
+  }, [order?.orderNumber]);
+
+  function handleSearch(e) {
+    e.preventDefault();
+    if (!lookupInput.trim()) return;
+    navigate(`/track/${encodeURIComponent(lookupInput.trim().toUpperCase())}`);
+  }
+
+  const stepsForOrder =
+    order?.orderType === 'DINE_IN'
+      ? [
+          { key: 'New Order', label: 'Order Received', icon: Clock },
+          { key: 'Accepted', label: 'Order Accepted', icon: CheckCircle2 },
+          { key: 'Preparing', label: 'Being Prepared', icon: ChefHat },
+          { key: 'Ready', label: 'Ready to Serve', icon: UtensilsCrossed },
+          { key: 'Completed', label: 'Served', icon: CheckCircle2 },
+        ]
+      : [
+          { key: 'New Order', label: 'Order Received', icon: Clock },
+          { key: 'Accepted', label: 'Order Accepted', icon: CheckCircle2 },
+          { key: 'Preparing', label: 'Being Prepared', icon: ChefHat },
+          { key: 'Ready', label: 'Packed & Ready', icon: CheckCircle2 },
+          { key: 'Out for Delivery', label: 'Out for Delivery', icon: Truck },
+          { key: 'Completed', label: 'Delivered', icon: CheckCircle2 },
+        ];
+
+  const currentStepIdx = order
+    ? stepsForOrder.findIndex((s) => s.key === order.status)
+    : -1;
+
+  const waShareUrl = order
+    ? `https://wa.me/${
+        order.customerInfo?.phone
+          ? order.customerInfo.phone.replace(/\D/g, '').length === 10
+            ? '91' + order.customerInfo.phone.replace(/\D/g, '')
+            : order.customerInfo.phone.replace(/\D/g, '')
+          : '918929321444'
+      }?text=${encodeURIComponent(
+        `KARANDEEP Order ${order.orderNumber} — ${
+          order.orderType === 'DINE_IN' ? `Table ${padTableNumber(order.tableNumber)}` : 'Home Delivery'
+        } | Total: ₹${order.grandTotal} | Status: ${order.status}`
+      )}`
+    : '';
+
+  return (
+    <div className="bg-ivory min-h-screen py-10 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-8">
+        {/* Search Box */}
+        <div className="bg-white rounded-3xl border border-gold/35 p-6 shadow-card">
+          <h1 className="font-serif text-3xl text-wine font-bold mb-1.5">Track Your KaranDeep Order</h1>
+          <p className="text-sm text-charcoal/70 mb-4">
+            Enter your Order ID for live kitchen and delivery updates.
+          </p>
+          <form onSubmit={handleSearch} className="flex gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-charcoal/45 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                placeholder="Enter Order ID (e.g., KD-...)"
+                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-ivory/70 border border-gold/40 text-sm uppercase focus:outline-none focus:border-burgundy"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-6 py-2.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold"
+            >
+              Track
+            </button>
+          </form>
+
+          {recentOrders.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-charcoal/60 font-semibold">Recent orders:</span>
+              {recentOrders.map((num) => (
+                <Link
+                  key={num}
+                  to={`/track/${num}`}
+                  className="px-3 py-1 rounded-full bg-cream border border-gold/30 text-wine hover:border-burgundy font-bold"
+                >
+                  {num}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {loading && <LuxuryLoader label="Fetching live order status..." />}
+
+        {error && !loading && (
+          <div className="bg-white rounded-3xl border border-red-200 p-6 text-center text-red-800 text-sm">
+            {error}
+          </div>
+        )}
+
+        {order && !loading && (
+          <div className="space-y-6">
+            {/* Live Status Card */}
+            <div className="bg-wine text-ivory rounded-3xl border border-gold/45 p-6 sm:p-8 shadow-luxury">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gold/25 pb-5">
+                <div>
+                  <span className="inline-block px-3 py-0.5 rounded-full bg-gold/20 text-gold text-xs font-bold">
+                    {order.orderType === 'DINE_IN'
+                      ? `Dine-In • Table ${padTableNumber(order.tableNumber)}`
+                      : 'Home Delivery'}
+                  </span>
+                  <h2 className="font-serif text-3xl text-ivory font-bold mt-2">{order.orderNumber}</h2>
+                  <p className="text-xs text-ivory/75 mt-1">
+                    Placed on {formatDateTime(order.createdAt)}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="px-4 py-2 rounded-full bg-gold text-wine text-xs font-extrabold">
+                    {order.status}
+                  </span>
+                  <a
+                    href={`${BACKEND_ORIGIN}/api/orders/${encodeURIComponent(order.orderNumber)}/invoice-pdf`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-full border border-gold/60 text-gold hover:bg-gold/10 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Invoice PDF
+                  </a>
+                  <a
+                    href={waShareUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                  </a>
+                </div>
+              </div>
+
+              {order.customerInfo?.phone && (
+                <div className="mt-4 bg-burgundy/60 rounded-2xl border border-gold/30 px-4 py-2.5 text-xs text-ivory/90 flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-gold shrink-0" />
+                  <span>
+                    WhatsApp updates enabled for <strong>{order.customerInfo.phone}</strong> — Order ID &amp; final bill are dispatched automatically.
+                  </span>
+                </div>
+              )}
+
+              <div className="py-5">
+                {order.status === 'Cancelled' ? (
+                  <div className="flex items-center gap-3 text-red-200 bg-red-950/50 rounded-2xl border border-red-400/40 p-4">
+                    <XCircle className="w-6 h-6 shrink-0" />
+                    <p className="text-sm font-medium">
+                      This order was cancelled. Please contact KaranDeep desk (01662-270222) for assistance.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="font-serif text-2xl text-gold mb-6">
+                      {order.orderType === 'DINE_IN'
+                        ? order.status === 'Completed'
+                          ? `Your order for Table ${padTableNumber(order.tableNumber)} has been served. Enjoy!`
+                          : order.status === 'Ready'
+                          ? `Your order for Table ${padTableNumber(order.tableNumber)} is ready and coming to your table.`
+                          : `Your order is being prepared for Table ${padTableNumber(order.tableNumber)}.`
+                        : order.status === 'Out for Delivery'
+                        ? 'Your order is out for delivery to your Hisar address!'
+                        : order.status === 'Completed'
+                        ? 'Your order has been delivered. Thank you!'
+                        : `Current Status: ${order.status}`}
+                    </p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                      {stepsForOrder.map((st, idx) => {
+                        const Icon = st.icon;
+                        const reached = currentStepIdx >= idx;
+                        return (
+                          <div
+                            key={st.key}
+                            className={`p-3 rounded-2xl border text-center transition-colors ${
+                              reached
+                                ? 'bg-gold/20 border-gold text-ivory'
+                                : 'bg-burgundy/30 border-gold/20 text-ivory/45'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-5 h-5 mx-auto mb-1.5 ${
+                                reached ? 'text-gold' : 'text-ivory/35'
+                              }`}
+                            />
+                            <p className="text-[11px] font-bold leading-tight">{st.label}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Itemized Snapshot Bill */}
+            <div className="bg-white rounded-3xl border border-gold/35 p-6 shadow-card">
+              <div className="flex items-center justify-between border-b border-cream pb-3 mb-4">
+                <h3 className="font-serif text-2xl text-wine font-bold">Order Bill Details</h3>
+                <span className="text-xs px-3 py-1 rounded-full bg-cream font-bold text-burgundy">
+                  {order.paymentMethod} • {order.paymentStatus}
+                </span>
+              </div>
+
+              <div className="space-y-2.5 text-sm">
+                {order.items.map((item, idx) => (
+                  <div key={idx} className="flex justify-between border-b border-cream pb-2">
+                    <div>
+                      <p className="font-bold text-charcoal">
+                        {item.nameSnapshot}
+                        {item.variantLabel && (
+                          <span className="text-xs text-burgundy"> ({item.variantLabel})</span>
+                        )}
+                      </p>
+                      <p className="text-xs text-charcoal/60">
+                        {formatINR(item.priceSnapshot)} × {item.quantity}
+                      </p>
+                    </div>
+                    <span className="font-extrabold">{formatINR(item.lineTotal)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-cream space-y-1.5 text-sm max-w-xs ml-auto">
+                <div className="flex justify-between text-charcoal/75">
+                  <span>Subtotal</span>
+                  <span>{formatINR(order.subtotal)}</span>
+                </div>
+                {order.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Discount</span>
+                    <span>-{formatINR(order.discountAmount)}</span>
+                  </div>
+                )}
+                {order.deliveryCharge > 0 && (
+                  <div className="flex justify-between text-charcoal/75">
+                    <span>Delivery Charge</span>
+                    <span>{formatINR(order.deliveryCharge)}</span>
+                  </div>
+                )}
+                {order.taxAmount > 0 && (
+                  <div className="flex justify-between text-charcoal/75">
+                    <span>GST ({order.taxRate}%)</span>
+                    <span>{formatINR(order.taxAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-extrabold text-wine text-base pt-2 border-t border-gold/30">
+                  <span>Grand Total</span>
+                  <span>{formatINR(order.grandTotal)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default OrderTrackingPage;

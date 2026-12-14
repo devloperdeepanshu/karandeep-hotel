@@ -1,0 +1,15 @@
+{
+  "short_name": "KaranDeep",
+  "name": "KaranDeep — An Experience Beyond Dining",
+  "icons": [
+    {
+      "src": "images/hero-dining.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#651C32",
+  "background_color": "#F8F4EC"
+}

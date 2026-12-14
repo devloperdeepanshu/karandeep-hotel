@@ -1,0 +1,27 @@
+# Dependencies
+**/node_modules/
+
+# Environment & Secrets (never commit real credentials)
+.env
+backend/.env
+frontend/.env.local
+frontend/.env.production.local
+
+# Local runtime MongoDB & WhatsApp auth state
+backend/.local-mongo-data/
+backend/.whatsapp-auth/
+backend/.whatsapp-auth-test/
+backend/uploads/
+
+# Production build output
+frontend/build/
+
+# User-uploaded runtime dish photos (keep folder via .gitkeep)
+frontend/public/images/uploads/*
+!frontend/public/images/uploads/.gitkeep
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

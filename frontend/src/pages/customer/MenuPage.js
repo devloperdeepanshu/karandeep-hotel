@@ -1,0 +1,355 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Search,
+  Sparkles,
+  UtensilsCrossed,
+  Truck,
+  ShoppingBag,
+  Plus,
+  X,
+} from 'lucide-react';
+import api from '../../services/api';
+import { getSocket } from '../../services/socket';
+import { useCart } from '../../context/CartContext';
+import { useOrderingMode } from '../../context/OrderingModeContext';
+import { useSettings } from '../../context/SettingsContext';
+import MenuItemCard from '../../components/customer/MenuItemCard';
+import LuxuryLoader from '../../components/common/LuxuryLoader';
+import { formatINR, padTableNumber } from '../../utils/format';
+
+function MenuPage({ onOpenCart }) {
+  const [categories, setCategories] = useState([]);
+  const [items, setItems] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [onlyPopular, setOnlyPopular] = useState(false);
+
+  const { totalQuantity, subtotal, addItem } = useCart();
+  const { mode, tableInfo } = useOrderingMode();
+  const { settings } = useSettings();
+
+  const fetchMenu = useCallback(async () => {
+    try {
+      const { data } = await api.get('/menu');
+      setCategories(data.categories || []);
+      setItems(data.items || []);
+      setOffers(data.offers || []);
+    } catch (_err) {
+      // handled gracefully
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMenu();
+    const socket = getSocket();
+    socket.on('menu:updated', fetchMenu);
+    return () => {
+      socket.off('menu:updated', fetchMenu);
+    };
+  }, [fetchMenu]);
+
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      if (selectedCategory !== 'ALL' && item.category !== selectedCategory) return false;
+      if (onlyPopular && !item.isPopular && !item.isRecommended) return false;
+      if (searchTerm.trim()) {
+        const q = searchTerm.trim().toLowerCase();
+        const hit =
+          item.name.toLowerCase().includes(q) ||
+          (item.description || '').toLowerCase().includes(q) ||
+          (item.categoryName || '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [items, selectedCategory, onlyPopular, searchTerm]);
+
+  const groupedByCategory = useMemo(() => {
+    const map = new Map();
+    categories.forEach((c) => map.set(c._id, { category: c, items: [] }));
+    filteredItems.forEach((item) => {
+      if (map.has(item.category)) {
+        map.get(item.category).items.push(item);
+      } else {
+        const key = item.categoryName || 'Other';
+        if (!map.has(key)) map.set(key, { category: { _id: key, name: key }, items: [] });
+        map.get(key).items.push(item);
+      }
+    });
+    return Array.from(map.values()).filter((g) => g.items.length > 0);
+  }, [categories, filteredItems]);
+
+  if (loading) {
+    return <LuxuryLoader label="Loading the KaranDeep Menu..." />;
+  }
+
+  return (
+    <div className="bg-ivory min-h-screen pb-24">
+      {/* Friendly Rounded Header Banner */}
+      <section className="bg-wine text-ivory py-10 px-4 sm:px-6 rounded-b-3xl shadow-md">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <span className="inline-block px-3.5 py-1 rounded-full bg-gold/20 text-gold text-xs font-bold mb-2">
+              100% Pure Vegetarian
+            </span>
+            <h1 className="font-serif text-4xl sm:text-5xl text-ivory font-bold">
+              Our Digital Menu
+            </h1>
+            <p className="text-sm text-ivory/85 mt-1.5">
+              Freshly prepared to order • Exact KaranDeep Hisar dining prices
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-gold/40 bg-burgundy/65 px-5 py-3.5 text-sm">
+            {mode === 'DINE_IN' && tableInfo ? (
+              <div className="flex items-center gap-3">
+                <UtensilsCrossed className="w-5 h-5 text-gold shrink-0" />
+                <div>
+                  <p className="text-xs text-gold font-bold">Dine-In Mode Active</p>
+                  <p className="text-base font-bold">
+                    Ordering for Table {padTableNumber(tableInfo.tableNumber)}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <Truck className="w-5 h-5 text-gold shrink-0" />
+                <div>
+                  <p className="text-xs text-gold font-bold">Home Delivery Mode</p>
+                  <p className="text-xs text-ivory/90">
+                    Free delivery on orders ≥ {formatINR(settings.freeDeliveryThreshold || 500)}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Special Offers Strip */}
+      {offers.length > 0 && (
+        <section className="bg-cream/65 border-b border-gold/20 py-5 px-4 sm:px-6">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex items-center gap-2 text-xs text-burgundy font-extrabold mb-3">
+              <Sparkles className="w-4 h-4 text-gold" /> Special Thalis &amp; House Offers
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+              {offers.map((offer) => (
+                <div
+                  key={offer._id}
+                  className="min-w-[270px] max-w-[300px] bg-white rounded-2xl border border-gold/35 p-4 flex flex-col justify-between shrink-0 shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-burgundy text-ivory font-bold">
+                        {offer.badgeText || offer.offerType}
+                      </span>
+                      {offer.price != null && (
+                        <span className="text-xl font-extrabold text-wine">
+                          {formatINR(offer.price)}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-bold text-lg text-wine">{offer.title}</h3>
+                    <p className="text-xs text-charcoal/70 mt-1 line-clamp-2">
+                      {offer.description}
+                    </p>
+                  </div>
+                  {offer.isOrderableItem && offer.price != null && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        addItem({
+                          offerId: offer._id,
+                          name: offer.title,
+                          categoryName: 'Special Thali & Offers',
+                          price: offer.price,
+                          quantity: 1,
+                        })
+                      }
+                      className="mt-3 w-full py-2 rounded-full border-2 border-burgundy text-burgundy hover:bg-burgundy hover:text-ivory text-xs font-extrabold flex items-center justify-center gap-1 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Sticky Search & Category Pills */}
+      <div className="sticky top-16 z-30 bg-ivory/95 backdrop-blur-md border-b border-gold/20 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-charcoal/50 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search dishes (e.g., Shahi Paneer, Dal Makhani, Dosa, Naan...)"
+                className="w-full pl-11 pr-10 py-2.5 rounded-full bg-white border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-charcoal/45 hover:text-charcoal"
+                  aria-label="Clear search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyPopular((v) => !v)}
+              className={`px-5 py-2.5 rounded-full text-xs font-extrabold border transition-colors shrink-0 ${
+                onlyPopular
+                  ? 'bg-burgundy text-ivory border-burgundy'
+                  : 'bg-white text-wine border-gold/40 hover:border-burgundy'
+              }`}
+            >
+              ★ Popular &amp; Recommended
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
+            <button
+              type="button"
+              onClick={(e) => {
+                setSelectedCategory('ALL');
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+              }}
+              className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors duration-200 ${
+                selectedCategory === 'ALL'
+                  ? 'bg-wine text-gold border-wine shadow-sm'
+                  : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
+              }`}
+            >
+              All ({items.length})
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat._id}
+                type="button"
+                onClick={(e) => {
+                  setSelectedCategory(cat._id);
+                  e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors duration-200 ${
+                  selectedCategory === cat._id
+                    ? 'bg-wine text-gold border-wine shadow-sm'
+                    : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Menu Grid */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-12">
+        {groupedByCategory.length === 0 ? (
+          <div className="text-center py-16 bg-white rounded-3xl border border-gold/30 p-8">
+            <h3 className="font-serif text-3xl text-wine mb-2">No dishes matched your filter</h3>
+            <p className="text-sm text-charcoal/70 mb-5">
+              Try clearing your search keyword or viewing all categories.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('ALL');
+                setSearchTerm('');
+                setOnlyPopular(false);
+              }}
+              className="px-6 py-2.5 rounded-full bg-burgundy text-ivory text-xs font-bold"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          groupedByCategory.map(({ category, items: catItems }) => (
+            <section key={category._id}>
+              <div className="flex items-baseline justify-between border-b border-gold/25 pb-2.5 mb-5">
+                <div>
+                  <h2 className="font-serif text-3xl text-wine font-bold">{category.name}</h2>
+                  {category.description && (
+                    <p className="text-xs text-charcoal/65 mt-0.5">{category.description}</p>
+                  )}
+                </div>
+                <span className="text-xs px-3 py-1 rounded-full bg-cream text-burgundy font-bold">
+                  {catItems.length} {catItems.length === 1 ? 'Item' : 'Items'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {catItems.map((item) => (
+                  <MenuItemCard key={item._id} item={item} />
+                ))}
+              </div>
+            </section>
+          ))
+        )}
+      </div>
+
+      {/* Floating Bottom Cart Pill */}
+      <AnimatePresence>
+        {totalQuantity > 0 && (
+          <motion.div
+            initial={{ y: 80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+            className="fixed bottom-4 inset-x-4 z-40 max-w-2xl mx-auto"
+          >
+            <div className="bg-wine text-ivory rounded-full border border-gold/60 px-5 py-3 shadow-2xl flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-gold text-wine flex items-center justify-center font-extrabold text-sm">
+                {totalQuantity}
+              </div>
+              <div>
+                <p className="text-xs text-gold font-bold">
+                  {mode === 'DINE_IN' && tableInfo
+                    ? `Table ${padTableNumber(tableInfo.tableNumber)}`
+                    : 'Home Delivery'}
+                </p>
+                <p className="text-sm font-extrabold">{formatINR(subtotal)} + taxes</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenCart}
+                className="px-4 py-2 rounded-full border border-gold/50 text-gold text-xs font-bold hover:bg-gold/10"
+              >
+                View Cart
+              </button>
+              <Link
+                to="/checkout"
+                className="px-5 py-2 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold flex items-center gap-1.5"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Checkout</span>
+              </Link>
+            </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default MenuPage;

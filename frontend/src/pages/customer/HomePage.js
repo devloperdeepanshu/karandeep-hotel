@@ -1,0 +1,453 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  UtensilsCrossed,
+  Truck,
+  QrCode,
+  Sparkles,
+  MapPin,
+  Phone,
+  Clock,
+  ArrowRight,
+  Star,
+  Plus,
+  MessageCircle,
+} from 'lucide-react';
+import api from '../../services/api';
+import { useCart } from '../../context/CartContext';
+import { useOrderingMode } from '../../context/OrderingModeContext';
+import { useSettings } from '../../context/SettingsContext';
+import MenuItemCard from '../../components/customer/MenuItemCard';
+import { formatINR } from '../../utils/format';
+
+function HomePage() {
+  const [popularItems, setPopularItems] = useState([]);
+  const [specialItems, setSpecialItems] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const { addItem } = useCart();
+  const { switchToHomeDelivery, mode, tableInfo } = useOrderingMode();
+  const { settings } = useSettings();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/menu')
+      .then(({ data }) => {
+        if (!active) return;
+        const all = data.items || [];
+        setPopularItems(all.filter((i) => i.isPopular && i.isAvailable).slice(0, 6));
+        setSpecialItems(all.filter((i) => i.isSpecial && i.isAvailable).slice(0, 6));
+        setOffers(data.offers || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function handleStartDeliveryOrder() {
+    switchToHomeDelivery();
+    navigate('/menu');
+  }
+
+  function handleAddOffer(offer) {
+    if (!offer.isOrderableItem || offer.price == null) return;
+    addItem({
+      offerId: offer._id,
+      name: offer.title,
+      categoryName: 'Special Thali & Offers',
+      price: offer.price,
+      quantity: 1,
+    });
+  }
+
+  const testimonials = [
+    {
+      name: 'Rajeshwar Mehta',
+      location: 'Sector 15, Hisar',
+      quote:
+        'KaranDeep brings genuine 5-star warmth to Defence Colony. Their Dal Makhani, Paneer Malai Tikka, and Special Thali are unmatched in Hisar.',
+    },
+    {
+      name: 'Ananya Jindal',
+      location: 'Model Town, Hisar',
+      quote:
+        'Scanning the table QR and getting my Order ID and final bill straight on WhatsApp felt so effortless and modern!',
+    },
+    {
+      name: 'Vikramaditya Bansal',
+      location: 'Defence Colony, Hisar',
+      quote:
+        'Our family’s favourite for weekend dinners and home delivery. Always fresh, generous portions, and super quick delivery.',
+    },
+  ];
+
+  return (
+    <div className="bg-ivory">
+      {/* 1. WARM ROUNDED HERO SECTION */}
+      <section className="relative min-h-[82vh] flex items-center bg-wine text-ivory overflow-hidden rounded-b-[2.5rem] shadow-luxury">
+        <img
+          src="/images/hero-dining.jpg"
+          alt="KaranDeep Luxury Dining Interior"
+          className="absolute inset-0 w-full h-full object-cover opacity-40"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-wine via-wine/85 to-wine/45" />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 w-full">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="max-w-2xl"
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-burgundy/70 px-4 py-1.5 mb-5">
+              <span className="w-2 h-2 rounded-full bg-gold" />
+              <span className="text-xs font-bold text-gold">
+                Defence Colony • Hisar, Haryana
+              </span>
+            </div>
+
+            <h1 className="font-serif text-5xl sm:text-7xl font-bold text-ivory leading-tight">
+              {settings.restaurantName || 'KaranDeep'}
+            </h1>
+            <p className="font-serif italic text-2xl sm:text-3xl text-gold mt-2 mb-4">
+              {settings.tagline || 'An Experience Beyond Dining.'}
+            </p>
+            <p className="text-base sm:text-lg text-ivory/90 leading-relaxed max-w-xl mb-8">
+              Fresh pure-veg North Indian curries, royal thalis, tandoori platters, and instant WhatsApp order &amp; bill updates — dine in with your table QR or order home delivery across Hisar.
+            </p>
+
+            <div className="flex flex-wrap gap-3.5">
+              <button
+                type="button"
+                onClick={handleStartDeliveryOrder}
+                className="px-7 py-3.5 rounded-full bg-gold text-wine hover:bg-gold-soft font-extrabold text-sm flex items-center gap-2 transition-all shadow-lg"
+              >
+                <Truck className="w-4 h-4" />
+                <span>Order Food</span>
+              </button>
+
+              <Link
+                to="/menu"
+                className="px-7 py-3.5 rounded-full border-2 border-gold text-ivory hover:bg-gold/15 font-extrabold text-sm flex items-center gap-2 transition-all"
+              >
+                <UtensilsCrossed className="w-4 h-4 text-gold" />
+                <span>Explore Menu</span>
+              </Link>
+            </div>
+
+            {/* Cute Mode Cards */}
+            <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
+              <div className="rounded-2xl border border-gold/30 bg-wine/75 backdrop-blur-sm p-4">
+                <div className="flex items-center gap-2 text-gold text-sm font-bold mb-1">
+                  <Truck className="w-4 h-4" /> Free Home Delivery
+                </div>
+                <p className="text-xs text-ivory/85 leading-relaxed">
+                  Zero delivery fee across Hisar on orders of{' '}
+                  <strong className="text-gold">{formatINR(settings.freeDeliveryThreshold || 500)}</strong> or more.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-gold/30 bg-wine/75 backdrop-blur-sm p-4">
+                <div className="flex items-center gap-2 text-gold text-sm font-bold mb-1">
+                  <QrCode className="w-4 h-4" /> Instant Table QR + WhatsApp
+                </div>
+                <p className="text-xs text-ivory/85 leading-relaxed">
+                  {mode === 'DINE_IN' && tableInfo
+                    ? `Linked to Table ${String(tableInfo.tableNumber).padStart(2, '0')}! Order seamlessly.`
+                    : 'Scan your table QR to order & get instant Order ID + final bill on WhatsApp.'}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* 2. SPECIAL THALIS & OFFERS */}
+      {offers.length > 0 && (
+        <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="inline-block px-4 py-1 rounded-full bg-cream text-burgundy text-xs font-extrabold mb-2">
+              Curated Offerings
+            </span>
+            <h2 className="font-serif text-4xl sm:text-5xl text-wine font-bold">
+              Royal Thalis &amp; House Offers
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {offers.map((offer) => (
+              <div
+                key={offer._id}
+                className="bg-white rounded-3xl border border-gold/35 p-6 flex flex-col justify-between shadow-card hover:border-burgundy/50 transition-all"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="text-xs font-bold px-3 py-1 rounded-full bg-burgundy text-ivory">
+                      {offer.badgeText || offer.offerType}
+                    </span>
+                    {offer.price != null && (
+                      <span className="text-2xl font-extrabold text-wine">
+                        {formatINR(offer.price)}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="font-serif text-2xl font-bold text-wine mb-1">
+                    {offer.title}
+                  </h3>
+                  {offer.subtitle && (
+                    <p className="text-xs text-burgundy font-bold mb-2">{offer.subtitle}</p>
+                  )}
+                  <p className="text-sm text-charcoal/75 leading-relaxed">{offer.description}</p>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-cream">
+                  {offer.isOrderableItem && offer.price != null ? (
+                    <button
+                      type="button"
+                      onClick={() => handleAddOffer(offer)}
+                      className="w-full py-2.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" /> Add to Order
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleStartDeliveryOrder}
+                      className="w-full py-2.5 rounded-full border-2 border-burgundy text-burgundy hover:bg-burgundy hover:text-ivory text-xs font-extrabold transition-colors"
+                    >
+                      Order Delivery Now
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 3. POPULAR DISHES */}
+      {popularItems.length > 0 && (
+        <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+            <div>
+              <span className="inline-block px-3.5 py-1 rounded-full bg-cream text-burgundy text-xs font-extrabold mb-2">
+                Guest Favourites
+              </span>
+              <h2 className="font-serif text-4xl text-wine font-bold">
+                Most Loved Dishes
+              </h2>
+            </div>
+            <Link
+              to="/menu"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-cream text-burgundy hover:bg-burgundy hover:text-ivory text-xs font-extrabold transition-colors self-start sm:self-auto"
+            >
+              <span>View Complete Menu</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {popularItems.map((item) => (
+              <MenuItemCard key={item._id} item={item} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 4. KARANDEEP SPECIAL SECTION */}
+      {specialItems.length > 0 && (
+        <section className="py-16 my-8 bg-wine text-ivory rounded-[2.5rem] mx-2 sm:mx-6 shadow-luxury">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gold/20 text-gold text-xs font-bold mb-2">
+                  <Sparkles className="w-3.5 h-3.5" /> Chef&apos;s Signatures
+                </div>
+                <h2 className="font-serif text-4xl text-ivory font-bold">
+                  KaranDeep Specialities
+                </h2>
+              </div>
+              <Link
+                to="/menu"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold transition-colors self-start sm:self-auto"
+              >
+                <span>Order Signatures</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {specialItems.map((item) => (
+                <div
+                  key={item._id}
+                  className="rounded-3xl border border-gold/30 bg-burgundy/55 p-6 flex flex-col justify-between hover:border-gold transition-colors"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                      <span className="text-xs font-bold text-gold bg-wine/60 px-3 py-1 rounded-full">
+                        {item.categoryName}
+                      </span>
+                      <span className="text-2xl text-gold font-extrabold">
+                        {formatINR(item.price)}
+                      </span>
+                    </div>
+                    <h3 className="text-xl text-ivory font-bold">{item.name}</h3>
+                    {item.description && (
+                      <p className="text-sm text-ivory/80 mt-2 leading-relaxed">{item.description}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      addItem({
+                        menuItemId: item._id,
+                        name: item.name,
+                        categoryName: item.categoryName,
+                        price: item.price,
+                        quantity: 1,
+                      })
+                    }
+                    className="mt-5 w-full py-2.5 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold transition-colors"
+                  >
+                    + Add to Order
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5. DINING EXPERIENCE */}
+      <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+          <div className="rounded-3xl border-2 border-gold/40 p-2 bg-white shadow-luxury overflow-hidden">
+            <img
+              src="/images/dining-experience.jpg"
+              alt="Fine Dining Table Experience at KaranDeep"
+              className="w-full h-[360px] sm:h-[420px] object-cover rounded-2xl"
+            />
+          </div>
+
+          <div className="space-y-5">
+            <span className="inline-block px-4 py-1 rounded-full bg-cream text-burgundy text-xs font-extrabold">
+              Crafted Hospitality
+            </span>
+            <h2 className="font-serif text-4xl sm:text-5xl text-wine font-bold leading-tight">
+              The Art of Warm Pure-Veg Dining
+            </h2>
+            <p className="text-base text-charcoal/80 leading-relaxed">
+              Every dish at KaranDeep is prepared fresh to order — from creamy Dal Makhani and Shahi Paneer to crisp tandoori rotis and aromatic Handi Biryani. Plus, receive your Order ID and itemized bill straight on WhatsApp!
+            </p>
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="bg-white rounded-2xl border border-gold/30 p-4">
+                <p className="font-serif text-3xl text-burgundy font-bold">17+</p>
+                <p className="text-xs text-charcoal/70 font-bold mt-0.5">Culinary Categories</p>
+              </div>
+              <div className="bg-white rounded-2xl border border-gold/30 p-4">
+                <p className="font-serif text-3xl text-burgundy font-bold">100%</p>
+                <p className="text-xs text-charcoal/70 font-bold mt-0.5">Fresh Pure-Veg Kitchen</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. TESTIMONIALS */}
+      <section className="py-14 bg-cream/70 border-y border-gold/20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center max-w-xl mx-auto mb-10">
+            <span className="inline-block px-4 py-1 rounded-full bg-white text-burgundy text-xs font-extrabold mb-2">
+              Guest Love
+            </span>
+            <h2 className="font-serif text-4xl text-wine font-bold">Words From Our Patrons</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {testimonials.map((t) => (
+              <div key={t.name} className="bg-white rounded-3xl border border-gold/30 p-6 shadow-card">
+                <div className="flex gap-1 text-gold mb-3">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star key={s} className="w-4 h-4 fill-gold" />
+                  ))}
+                </div>
+                <p className="text-sm text-charcoal/85 leading-relaxed mb-5">
+                  &ldquo;{t.quote}&rdquo;
+                </p>
+                <div className="border-t border-cream pt-3">
+                  <p className="font-bold text-wine">{t.name}</p>
+                  <p className="text-xs text-charcoal/60">{t.location}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. LOCATION & CONTACT */}
+      <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="bg-wine text-ivory rounded-3xl border border-gold/40 p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center shadow-luxury">
+          <div>
+            <span className="inline-block px-3.5 py-1 rounded-full bg-gold/20 text-gold text-xs font-bold mb-3">
+              Visit KaranDeep
+            </span>
+            <h2 className="font-serif text-4xl text-ivory font-bold mb-6">
+              Hisar&apos;s Premier Dining Destination
+            </h2>
+            <div className="space-y-4 text-sm text-ivory/90">
+              <div className="flex items-start gap-3">
+                <MapPin className="w-5 h-5 text-gold shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-ivory">Address</p>
+                  <p>{settings.address}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Phone className="w-5 h-5 text-gold shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-ivory">Reservations &amp; Delivery Desk</p>
+                  <p>{(settings.phones || ['01662-270222', '89293-21444']).join(' • ')}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Clock className="w-5 h-5 text-gold shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-ivory">Dining Hours</p>
+                  <p>{settings.openingHours}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-burgundy/65 rounded-3xl border border-gold/30 p-7 space-y-4">
+            <h3 className="font-serif text-2xl text-gold font-bold flex items-center gap-2">
+              <MessageCircle className="w-5 h-5" /> Ready to Order?
+            </h3>
+            <p className="text-sm text-ivory/85 leading-relaxed">
+              Order for doorstep delivery across Hisar (free on ₹{settings.freeDeliveryThreshold || 500}+) or scan your table QR to receive live Order ID &amp; final bill on WhatsApp!
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleStartDeliveryOrder}
+                className="px-6 py-3 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold transition-colors"
+              >
+                Order Home Delivery
+              </button>
+              <Link
+                to="/track"
+                className="px-6 py-3 rounded-full border border-gold/60 text-ivory hover:bg-gold/10 text-xs font-extrabold transition-colors"
+              >
+                Track Existing Order
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default HomePage;
