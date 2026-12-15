@@ -58,3 +58,38 @@
     color: #000000 !important;
   }
 }
+
+/* ---------- KaranDeep signature touches ---------- */
+/* Jaali (lattice) texture: gold diamonds, very low contrast */
+.jaali {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M22 2 42 22 22 42 2 22Z' fill='none' stroke='%23C8A66A' stroke-opacity='.24' stroke-width='1'/%3E%3Ccircle cx='22' cy='22' r='2.2' fill='%23C8A66A' fill-opacity='.26'/%3E%3C/svg%3E");
+  background-size: 44px 44px;
+}
+
+.text-gold-shine {
+  background-image: linear-gradient(180deg, #F3DFB2 0%, #C8A66A 55%, #9D7E4A 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes kd-draw { to { stroke-dashoffset: 0; } }
+@keyframes kd-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes kd-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes kd-steam {
+  0% { opacity: 0; transform: translateY(8px) scaleX(1); }
+  30% { opacity: .75; }
+  100% { opacity: 0; transform: translateY(-26px) scaleX(1.6); }
+}
+
+.kd-arch-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kd-draw 1.6s cubic-bezier(.22,1,.36,1) forwards; }
+.kd-arch-line-2 { animation-delay: .35s; }
+.kd-rise { opacity: 0; animation: kd-rise .7s cubic-bezier(.22,1,.36,1) forwards; }
+.kd-pop { animation: kd-pop .32s ease-out; }
+.kd-steam { position: absolute; bottom: 0; width: 6px; height: 18px; border-radius: 9999px; background: linear-gradient(to top, rgba(248,244,236,.0), rgba(248,244,236,.85)); opacity: 0; animation: kd-steam 2.2s ease-in infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kd-arch-line { animation: none; stroke-dashoffset: 0; }
+  .kd-rise { animation: none; opacity: 1; }
+  .kd-pop, .kd-steam { animation: none; }
+}

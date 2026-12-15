@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { UtensilsCrossed, Receipt, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import api from '../../services/api';
 import { useOrderingMode } from '../../context/OrderingModeContext';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import MenuPage from './MenuPage';
+import WelcomeArch from '../../components/customer/WelcomeArch';
 import { formatINR, formatTimeOnly, padTableNumber } from '../../utils/format';
 
 function DineInPage({ onOpenCart }) {
@@ -23,6 +24,23 @@ function DineInPage({ onOpenCart }) {
 
   const [billFeedback, setBillFeedback] = useState('');
   const [requestingBill, setRequestingBill] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
+
+  // Show the welcome arch once per scan (per table, per browser session)
+  useEffect(() => {
+    if (!urlToken || !tableInfo) return;
+    try {
+      const key = `karandeep_welcomed_${tableInfo.tableNumber}`;
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        setShowWelcome(true);
+      }
+    } catch (_e) {
+      /* storage blocked: skip the intro */
+    }
+  }, [urlToken, tableInfo]);
+
+  const closeWelcome = useCallback(() => setShowWelcome(false), []);
 
   useEffect(() => {
     if (urlToken) {
@@ -95,10 +113,19 @@ function DineInPage({ onOpenCart }) {
 
   return (
     <div className="bg-ivory">
-      <section className="bg-gradient-to-br from-wine via-burgundy to-wine text-ivory border-b-2 border-gold px-4 sm:px-6 py-5 sm:py-8">
+      {showWelcome && <WelcomeArch tableNumber={tableInfo.tableNumber} onDone={closeWelcome} />}
+      <section className="jaali bg-gradient-to-br from-wine via-burgundy to-wine text-ivory border-b-2 border-gold px-4 sm:px-6 py-5 sm:py-8">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
+            <div className="flex items-center gap-4">
+              <div
+                className="shrink-0 w-20 h-24 sm:w-24 sm:h-28 flex items-end justify-center pb-3 border-2 border-gold/80 bg-wine/70"
+                style={{ borderRadius: '9999px 9999px 10px 10px' }}
+                aria-label={`Table ${padded}`}
+              >
+                <span className="font-serif text-4xl sm:text-5xl font-bold text-gold-shine leading-none">{padded}</span>
+              </div>
+              <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold/20 border border-gold/50 text-gold text-xs font-bold mb-3">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Table Verified Automatically
               </div>
@@ -113,6 +140,7 @@ function DineInPage({ onOpenCart }) {
                 <li className="px-2.5 py-1 rounded-full bg-white/10">2. View Order dabayein</li>
                 <li className="px-2.5 py-1 rounded-full bg-white/10">3. Place Order ✓</li>
               </ol>
+              </div>
             </div>
 
             {activeSession && (

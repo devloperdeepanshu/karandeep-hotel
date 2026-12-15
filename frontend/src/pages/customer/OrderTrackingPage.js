@@ -260,6 +260,23 @@ function OrderTrackingPage() {
                         : `Current Status: ${order.status}`}
                     </p>
 
+                    <div className="flex items-center gap-4 mb-5">
+                      {(order.status === 'Accepted' || order.status === 'Preparing') && (
+                        <div className="relative w-12 h-14 shrink-0" aria-hidden="true">
+                          <span className="kd-steam left-2" />
+                          <span className="kd-steam left-5" style={{ animationDelay: '.7s' }} />
+                          <span className="kd-steam left-8" style={{ animationDelay: '1.4s' }} />
+                          <span className="absolute bottom-0 inset-x-0 h-6 rounded-b-[2rem] rounded-t-md bg-gold/90" />
+                        </div>
+                      )}
+                      <div className="flex-1 h-2.5 rounded-full bg-burgundy/60 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-gold-muted to-gold transition-[width] duration-700"
+                          style={{ width: `${Math.max(6, ((currentStepIdx + 1) / stepsForOrder.length) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
                       {stepsForOrder.map((st, idx) => {
                         const Icon = st.icon;

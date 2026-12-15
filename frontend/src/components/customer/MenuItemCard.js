@@ -18,8 +18,17 @@ function MenuItemCard({ item }) {
   const cartKey = `item:${item._id}:${hasVariants ? selectedVariant : ''}`;
   const cartEntry = items.find((i) => i.key === cartKey);
 
+  function buzz() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(12);
+    } catch (_e) {
+      /* unsupported */
+    }
+  }
+
   function handleAdd() {
     if (!item.isAvailable) return;
+    buzz();
     addItem({
       menuItemId: item._id,
       name: item.name,

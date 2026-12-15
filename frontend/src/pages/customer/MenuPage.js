@@ -18,6 +18,23 @@ import MenuItemCard from '../../components/customer/MenuItemCard';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, padTableNumber } from '../../utils/format';
 
+function categoryEmoji(name = '') {
+  const n = name.toLowerCase();
+  if (n.includes('soup')) return '🍲';
+  if (n.includes('sizzler')) return '🔥';
+  if (n.includes('pizza')) return '🍕';
+  if (n.includes('south')) return '🥞';
+  if (n.includes('chinese') || n.includes('noodle')) return '🥡';
+  if (n.includes('rice') || n.includes('biryani')) return '🍚';
+  if (n.includes('bread') || n.includes('roti') || n.includes('naan')) return '🫓';
+  if (n.includes('paneer')) return '🧀';
+  if (n.includes('special') || n.includes('thali')) return '⭐';
+  if (n.includes('starter') || n.includes('snack') || n.includes('chaat')) return '🥟';
+  if (n.includes('sweet') || n.includes('dessert') || n.includes('ice')) return '🍮';
+  if (n.includes('drink') || n.includes('beverage') || n.includes('shake')) return '🥤';
+  return '🍽️';
+}
+
 function MenuPage({ onOpenCart, embedded = false }) {
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
@@ -253,6 +270,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
                     : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
                 }`}
               >
+                <span aria-hidden="true" className="mr-1">{categoryEmoji(cat.name)}</span>
                 {cat.name}
               </button>
             ))}
@@ -285,7 +303,9 @@ function MenuPage({ onOpenCart, embedded = false }) {
             <section key={category._id}>
               <div className="flex items-baseline justify-between border-b border-gold/25 pb-2.5 mb-5">
                 <div>
-                  <h2 className="font-serif text-2xl sm:text-3xl text-wine font-bold">{category.name}</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl text-wine font-bold">
+                    <span aria-hidden="true" className="mr-2">{categoryEmoji(category.name)}</span>{category.name}
+                  </h2>
                   {category.description && (
                     <p className="text-xs text-charcoal/65 mt-0.5">{category.description}</p>
                   )}
@@ -321,7 +341,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
               className="w-full bg-wine text-ivory rounded-full border border-gold/60 pl-3 pr-5 py-3 shadow-2xl flex items-center justify-between gap-3 active:scale-[0.99] transition-transform"
             >
               <span className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 shrink-0 rounded-full bg-gold text-wine flex items-center justify-center font-extrabold text-sm">
+                <span key={totalQuantity} className="kd-pop w-9 h-9 shrink-0 rounded-full bg-gold text-wine flex items-center justify-center font-extrabold text-sm">
                   {totalQuantity}
                 </span>
                 <span className="text-left min-w-0">
