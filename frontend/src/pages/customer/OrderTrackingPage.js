@@ -350,12 +350,6 @@ function OrderTrackingPage() {
                     <span>{formatINR(order.deliveryCharge)}</span>
                   </div>
                 )}
-                {order.taxAmount > 0 && (
-                  <div className="flex justify-between text-charcoal/75">
-                    <span>GST ({order.taxRate}%)</span>
-                    <span>{formatINR(order.taxAmount)}</span>
-                  </div>
-                )}
                 <div className="flex justify-between font-extrabold text-wine text-base pt-2 border-t border-gold/30">
                   <span>Grand Total</span>
                   <span>{formatINR(order.grandTotal)}</span>

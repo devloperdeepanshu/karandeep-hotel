@@ -126,9 +126,6 @@ function buildOrderConfirmationText(order, settings) {
   if (order.deliveryCharge > 0) {
     lines.push(`Delivery Fee: ${formatMoney(order.deliveryCharge)}`);
   }
-  if (order.taxAmount > 0) {
-    lines.push(`GST (${order.taxRate}%): ${formatMoney(order.taxAmount)}`);
-  }
   lines.push(`💰 *Total Payable:* ${formatMoney(order.grandTotal)}`);
   lines.push('');
   lines.push(`🔗 *Live Order Tracking:*`);
@@ -169,11 +166,9 @@ function buildOrderBillText(order, settings) {
 
   if (order.discountAmount > 0) lines.push(`Discount: -${formatMoney(order.discountAmount)}`);
   if (order.deliveryCharge > 0) lines.push(`Delivery Charge: ${formatMoney(order.deliveryCharge)}`);
-  if (order.taxAmount > 0) lines.push(`GST (${order.taxRate}%): ${formatMoney(order.taxAmount)}`);
 
   lines.push(`✅ *Grand Total Paid:* ${formatMoney(order.grandTotal)}`);
   lines.push(`💳 Payment: ${order.paymentMethod} (${order.paymentStatus})`);
-  if (settings?.gstNumber) lines.push(`GSTIN: ${settings.gstNumber}`);
   lines.push('');
   lines.push(settings?.invoiceFooterNote || 'Thank you for dining with KaranDeep!');
   return lines.join('\n');
@@ -215,10 +210,8 @@ function buildSessionBillText(session, orders, settings) {
     `Subtotal: ${formatMoney(subtotalSum)}`,
   ];
   if (discountSum > 0) lines.push(`Discount: -${formatMoney(discountSum)}`);
-  if (taxSum > 0) lines.push(`GST Total: ${formatMoney(taxSum)}`);
   lines.push(`✅ *Total Paid:* ${formatMoney(grandSum)}`);
   lines.push(`💳 Status: ${session.paymentStatus}`);
-  if (settings?.gstNumber) lines.push(`GSTIN: ${settings.gstNumber}`);
   lines.push('');
   lines.push(settings?.invoiceFooterNote || 'Thank you for dining with KaranDeep!');
   return lines.join('\n');

@@ -20,9 +20,7 @@ function CartDrawer({ isOpen, onClose }) {
       ? Number(settings.deliveryCharge || 40)
       : 0;
   const remainingForFree = Math.max(0, freeThreshold - subtotal);
-  const gstRate = settings.gstEnabled ? Number(settings.gstPercentage || 5) : 0;
-  const estimatedGst = Math.round(((subtotal * gstRate) / 100) * 100) / 100;
-  const estimatedTotal = Math.round((subtotal + deliveryFee + estimatedGst) * 100) / 100;
+  const estimatedTotal = Math.round((subtotal + deliveryFee) * 100) / 100;
 
   function handleCheckout() {
     onClose();
@@ -195,12 +193,6 @@ function CartDrawer({ isOpen, onClose }) {
                     <div className="flex justify-between text-charcoal/80">
                       <span>Delivery Fee</span>
                       <span className="font-semibold">{deliveryFee === 0 ? 'FREE' : formatINR(deliveryFee)}</span>
-                    </div>
-                  )}
-                  {gstRate > 0 && (
-                    <div className="flex justify-between text-charcoal/80">
-                      <span>Est. GST ({gstRate}%)</span>
-                      <span className="font-semibold">{formatINR(estimatedGst)}</span>
                     </div>
                   )}
                   <div className="flex justify-between font-extrabold text-wine text-base pt-2 border-t border-gold/30">

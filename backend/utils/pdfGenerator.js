@@ -147,7 +147,7 @@ async function generateInvoicePdf(order, settings) {
     .fillColor('#F8F4EC')
     .font('Helvetica-Bold')
     .fontSize(12)
-    .text('TAX INVOICE', 380, 50, { width: 158, align: 'right' });
+    .text(order.taxAmount > 0 ? 'TAX INVOICE' : 'ORDER BILL', 380, 50, { width: 158, align: 'right' });
   doc
     .font('Helvetica')
     .fontSize(9)

@@ -48,9 +48,7 @@ function CheckoutPage() {
     : subtotal >= freeThreshold
     ? 0
     : Number(settings.deliveryCharge ?? 40);
-  const taxRate = settings.gstEnabled ? Number(settings.gstPercentage ?? 5) : 0;
-  const taxAmount = Math.round(((subtotal * taxRate) / 100) * 100) / 100;
-  const grandTotal = Math.round((subtotal + deliveryCharge + taxAmount) * 100) / 100;
+  const grandTotal = Math.round((subtotal + deliveryCharge) * 100) / 100;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -428,12 +426,6 @@ function CheckoutPage() {
                       )}
                     </span>
                     <span className="font-semibold">{deliveryCharge === 0 ? 'FREE' : formatINR(deliveryCharge)}</span>
-                  </div>
-                )}
-                {taxRate > 0 && (
-                  <div className="flex justify-between text-charcoal/80">
-                    <span>GST ({taxRate}%)</span>
-                    <span className="font-semibold">{formatINR(taxAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-lg font-extrabold text-wine pt-3 border-t border-gold/30">

@@ -17,8 +17,8 @@ const restaurantSettingsSchema = new mongoose.Schema(
     minDeliveryOrder: { type: Number, default: 0, min: 0 },
     freeDeliveryThreshold: { type: Number, default: 500, min: 0 },
     deliveryCharge: { type: Number, default: 40, min: 0 },
-    gstEnabled: { type: Boolean, default: true },
-    gstPercentage: { type: Number, default: 5, min: 0, max: 28 },
+    gstEnabled: { type: Boolean, default: false },
+    gstPercentage: { type: Number, default: 0, min: 0, max: 28 },
     gstNumber: { type: String, default: '', trim: true },
     invoiceHeaderNote: { type: String, default: 'Fine Pure-Veg Dining & Hospitality', trim: true },
     invoiceFooterNote: {
