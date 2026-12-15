@@ -539,7 +539,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
               {popularShowcase.map((item) => {
                 const hasVars = Array.isArray(item.variants) && item.variants.length > 0;
                 const variantQtys = hasVars
@@ -599,7 +599,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
                 {catItems.map((item) => {
                   const hasVars = Array.isArray(item.variants) && item.variants.length > 0;
                   const variantQtys = hasVars

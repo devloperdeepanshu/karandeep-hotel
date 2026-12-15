@@ -361,7 +361,7 @@ function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
             {popularItems.map((item) => {
               const hasVars = Array.isArray(item.variants) && item.variants.length > 0;
               const variantQtys = hasVars
