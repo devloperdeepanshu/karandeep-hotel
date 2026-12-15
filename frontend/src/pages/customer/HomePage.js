@@ -26,6 +26,7 @@ function HomePage() {
   const [specialItems, setSpecialItems] = useState([]);
   const [offers, setOffers] = useState([]);
   const [guestReviews, setGuestReviews] = useState({ averageRating: 0, totalReviews: 0, reviews: [] });
+  const [addedToast, setAddedToast] = useState('');
   const { qtyByKey, addItem } = useCart();
   const { switchToHomeDelivery, mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
@@ -63,6 +64,11 @@ function HomePage() {
     navigate('/menu');
   }
 
+  function showAddedToast(label) {
+    setAddedToast(label);
+    setTimeout(() => setAddedToast(''), 2200);
+  }
+
   function handleAddOffer(offer) {
     if (!offer.isOrderableItem || offer.price == null) return;
     addItem({
@@ -72,6 +78,7 @@ function HomePage() {
       price: offer.price,
       quantity: 1,
     });
+    showAddedToast(`${offer.title} added to order`);
   }
 
   const hospitalityPillars = [
@@ -97,6 +104,13 @@ function HomePage() {
 
   return (
     <div className="bg-ivory">
+      {addedToast && (
+        <div className="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-full bg-wine text-gold border border-gold/60 shadow-2xl text-xs font-extrabold flex items-center gap-2">
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>{addedToast} ✓</span>
+        </div>
+      )}
+
       {/* 1. WARM ROUNDED HERO SECTION */}
       <section className="relative min-h-[82vh] flex items-center bg-wine text-ivory overflow-hidden rounded-b-[2.5rem] shadow-luxury">
         <img
@@ -104,14 +118,14 @@ function HomePage() {
           alt="KaranDeep Luxury Dining Interior"
           className="absolute inset-0 w-full h-full object-cover opacity-40"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-wine via-wine/85 to-wine/45" />
+        <div className="absolute inset-0 bg-gradient-to-r from-wine via-wine/85 to-wine/50" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 w-full">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-14 w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}
-            className="max-w-2xl"
+            className="lg:col-span-7 max-w-2xl"
           >
             <div className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-burgundy/70 px-4 py-1.5 mb-5">
               <span className="w-2 h-2 rounded-full bg-gold" />
@@ -172,6 +186,43 @@ function HomePage() {
               </div>
             </div>
           </motion.div>
+
+          {/* Desktop Right-Side Culinary Showcase Card */}
+          <div className="hidden lg:block lg:col-span-5">
+            <div className="rounded-3xl border-2 border-gold/45 bg-wine/90 p-5 shadow-2xl space-y-4">
+              <div className="relative rounded-2xl overflow-hidden h-56 border border-gold/30">
+                <img
+                  src="/images/dishes/thali.jpg"
+                  alt="KaranDeep Royal Thali & Pure-Veg Kitchen"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-wine/90 border border-gold/50 text-gold text-[11px] font-extrabold">
+                  100% Pure Veg Kitchen
+                </div>
+                {guestReviews.totalReviews > 0 && (
+                  <div className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-gold text-wine text-xs font-extrabold inline-flex items-center gap-1 shadow">
+                    <Star className="w-3.5 h-3.5 fill-wine" />
+                    {guestReviews.averageRating} ({guestReviews.totalReviews})
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-gold">Freshly Cooked to Order</p>
+                  <p className="font-serif text-xl font-bold text-ivory">
+                    Royal Thalis, Sizzlers &amp; Tandoor
+                  </p>
+                </div>
+                <Link
+                  to="/track"
+                  className="px-4 py-2 rounded-full border border-gold/55 text-gold hover:bg-gold hover:text-wine text-xs font-extrabold shrink-0 transition-colors"
+                >
+                  Track Order
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -214,15 +265,19 @@ function HomePage() {
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-cream">
-                  {offer.isOrderableItem && offer.price != null ? (
-                    <button
-                      type="button"
-                      onClick={() => handleAddOffer(offer)}
-                      className="w-full py-2.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Plus className="w-4 h-4" /> Add to Order
-                    </button>
-                  ) : (
+                  {offer.isOrderableItem && offer.price != null ? (() => {
+                    const offerQty = qtyByKey[`offer:${offer._id}:`] || 0;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleAddOffer(offer)}
+                        className="w-full py-2.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>{offerQty > 0 ? `In Order (${offerQty}) • Add More` : 'Add to Order'}</span>
+                      </button>
+                    );
+                  })() : (
                     <button
                       type="button"
                       onClick={handleStartDeliveryOrder}
@@ -322,21 +377,27 @@ function HomePage() {
                       <p className="text-sm text-ivory/80 mt-2 leading-relaxed">{item.description}</p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addItem({
-                        menuItemId: item._id,
-                        name: item.name,
-                        categoryName: item.categoryName,
-                        price: item.price,
-                        quantity: 1,
-                      })
-                    }
-                    className="mt-5 w-full py-2.5 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold transition-colors"
-                  >
-                    + Add to Order
-                  </button>
+                  {(() => {
+                    const specQty = qtyByKey[`item:${item._id}:`] || 0;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addItem({
+                            menuItemId: item._id,
+                            name: item.name,
+                            categoryName: item.categoryName,
+                            price: item.price,
+                            quantity: 1,
+                          });
+                          showAddedToast(`${item.name} added to order`);
+                        }}
+                        className="mt-5 w-full py-2.5 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold transition-colors"
+                      >
+                        {specQty > 0 ? `✓ In Order (${specQty}) • +1 More` : '+ Add to Order'}
+                      </button>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

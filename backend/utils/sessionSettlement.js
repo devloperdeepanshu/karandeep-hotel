@@ -40,18 +40,16 @@ async function reconcileTableSession(
   let tableCleared = false;
 
   if (table.currentSession) {
-    const session = await DiningSession.findById(table.currentSession);
+    const [session, sessionOrders] = await Promise.all([
+      DiningSession.findById(table.currentSession),
+      Order.find({ diningSession: table.currentSession, table: table._id }).sort({ createdAt: -1 }),
+    ]);
     if (!session || session.status === 'Closed') {
       table.status = 'Available';
       table.currentSession = null;
-      await table.save();
-      await closeStrayFinishedSessions(table._id);
+      await Promise.all([table.save(), closeStrayFinishedSessions(table._id)]);
       tableCleared = true;
     } else {
-      const sessionOrders = await Order.find({
-        diningSession: session._id,
-        table: table._id,
-      }).sort({ createdAt: -1 });
 
       const billableOrders = sessionOrders.filter((o) => o.status !== 'Cancelled');
       const activeTotal = billableOrders.reduce((sum, o) => sum + o.grandTotal, 0);

@@ -8,7 +8,7 @@ import { formatINR, padTableNumber } from '../../utils/format';
 
 function Navbar({ onOpenCart }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { totalQuantity, subtotal } = useCart();
+  const { totalQuantity } = useCart();
   const { mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
   const location = useLocation();
@@ -106,9 +106,9 @@ function Navbar({ onOpenCart }) {
           >
             <ShoppingBag className="w-4 h-4" />
             <span>{totalQuantity}</span>
-            {subtotal > 0 && (
+            {totalQuantity > 0 && (
               <span className="hidden sm:inline border-l border-wine/30 pl-2">
-                {formatINR(subtotal)}
+                {totalQuantity === 1 ? '1 Dish' : `${totalQuantity} Dishes`}
               </span>
             )}
           </button>

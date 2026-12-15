@@ -35,6 +35,26 @@ function categoryEmoji(name = '') {
   return '🍽️';
 }
 
+const MOOD_FILTERS = [
+  { key: 'ALL', label: 'All Moods' },
+  { key: 'CHEFS_PICK', label: "🔥 Chef's Picks" },
+  { key: 'PANEER_CURRIES', label: '🧀 Curries & Paneer' },
+  { key: 'SNACKS_CHAAT', label: '⚡ Snacks & Chaat' },
+  { key: 'BREADS_RICE', label: '🫓 Breads & Rice' },
+  { key: 'SWEETS_DRINKS', label: '🍮 Sweets & Drinks' },
+];
+
+function matchesMood(item, moodKey) {
+  if (moodKey === 'ALL') return true;
+  const cat = (item.categoryName || '').toLowerCase();
+  if (moodKey === 'CHEFS_PICK') return Boolean(item.isPopular || item.isRecommended || item.isSpecial);
+  if (moodKey === 'PANEER_CURRIES') return cat.includes('paneer') || cat.includes('main course') || cat.includes('karandeep special') || cat.includes('thali');
+  if (moodKey === 'SNACKS_CHAAT') return cat.includes('starter') || cat.includes('chaat') || cat.includes('pizza') || cat.includes('chinese') || cat.includes('sizzler') || cat.includes('south');
+  if (moodKey === 'BREADS_RICE') return cat.includes('bread') || cat.includes('roti') || cat.includes('rice');
+  if (moodKey === 'SWEETS_DRINKS') return cat.includes('sweet') || cat.includes('dessert') || cat.includes('drink');
+  return true;
+}
+
 function MenuPage({ onOpenCart, embedded = false }) {
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
@@ -43,6 +63,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyPopular, setOnlyPopular] = useState(false);
+  const [moodFilter, setMoodFilter] = useState('ALL');
 
   const { qtyByKey, totalQuantity, addItem } = useCart();
   const { mode, tableInfo } = useOrderingMode();
@@ -74,6 +95,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
     return items.filter((item) => {
       if (selectedCategory !== 'ALL' && item.category !== selectedCategory) return false;
       if (onlyPopular && !item.isPopular && !item.isRecommended) return false;
+      if (!matchesMood(item, moodFilter)) return false;
       if (searchTerm.trim()) {
         const q = searchTerm.trim().toLowerCase();
         const hit =
@@ -84,7 +106,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
       }
       return true;
     });
-  }, [items, selectedCategory, onlyPopular, searchTerm]);
+  }, [items, selectedCategory, onlyPopular, moodFilter, searchTerm]);
 
   const groupedByCategory = useMemo(() => {
     const map = new Map();
@@ -241,6 +263,24 @@ function MenuPage({ onOpenCart, embedded = false }) {
             </button>
           </div>
 
+          {/* Craving / Mood Quick-Filter Strip */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-hide">
+            {MOOD_FILTERS.map((mf) => (
+              <button
+                key={mf.key}
+                type="button"
+                onClick={() => setMoodFilter(mf.key)}
+                className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap border transition-colors ${
+                  moodFilter === mf.key
+                    ? 'bg-burgundy/15 text-burgundy border-burgundy/50'
+                    : 'bg-ivory text-charcoal/75 border-gold/25 hover:border-gold'
+                }`}
+              >
+                {mf.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button
               type="button"
@@ -292,6 +332,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
                 setSelectedCategory('ALL');
                 setSearchTerm('');
                 setOnlyPopular(false);
+                setMoodFilter('ALL');
               }}
               className="px-6 py-2.5 rounded-full bg-burgundy text-ivory text-xs font-bold"
             >

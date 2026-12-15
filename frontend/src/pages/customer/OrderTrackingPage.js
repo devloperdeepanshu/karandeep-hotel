@@ -14,13 +14,30 @@ import {
 } from 'lucide-react';
 import api, { BACKEND_ORIGIN } from '../../services/api';
 import { getSocket } from '../../services/socket';
+import { useOrderingMode } from '../../context/OrderingModeContext';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, formatDateTime, padTableNumber } from '../../utils/format';
+
+const CHEF_STATUS_NOTES = [
+  'Fresh spices roasted & tempered to order in our pure-veg kitchen...',
+  'Handcrafted rotis & curries sizzling hot on the flame...',
+  'Final garnish & aroma check before serving your platter...',
+];
+
+function getElapsedText(createdAt) {
+  if (!createdAt) return '';
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
+  if (mins === 0) return 'Just placed';
+  if (mins === 1) return '1 min ago';
+  if (mins < 60) return `${mins} mins ago`;
+  return `${Math.floor(mins / 60)}h ${mins % 60}m ago`;
+}
 
 function OrderTrackingPage() {
   const { orderNumber } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { mode, tableToken } = useOrderingMode();
   const initialOrder =
     location.state?.initialOrder &&
     location.state.initialOrder.orderNumber === orderNumber
@@ -32,6 +49,16 @@ function OrderTrackingPage() {
   const [loading, setLoading] = useState(Boolean(orderNumber) && !initialOrder);
   const [error, setError] = useState('');
   const [recentOrders, setRecentOrders] = useState([]);
+  const [kitchenNoteIdx, setKitchenNoteIdx] = useState(0);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setKitchenNoteIdx((i) => (i + 1) % CHEF_STATUS_NOTES.length);
+      setTick((x) => x + 1);
+    }, 6500);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     try {
@@ -118,7 +145,7 @@ function OrderTrackingPage() {
       }?text=${encodeURIComponent(
         `KARANDEEP Order ${order.orderNumber} — ${
           order.orderType === 'DINE_IN' ? `Table ${padTableNumber(order.tableNumber)}` : 'Home Delivery'
-        } | Total: ₹${order.grandTotal} | Status: ${order.status}`
+        }${order.paymentStatus === 'PAID' ? ` | Paid: ₹${order.grandTotal}` : ''} | Status: ${order.status}`
       )}`
     : '';
 
@@ -190,14 +217,15 @@ function OrderTrackingPage() {
               </div>
             )}
 
-            {order.orderType === 'DINE_IN' && order.status !== 'Cancelled' && (
-              <Link
-                to="/dine-in"
-                className="block w-full text-center py-3.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-sm font-extrabold shadow"
-              >
-                + Aur dishes order karein
-              </Link>
-            )}
+            {order.orderType === 'DINE_IN' &&
+              !['Completed', 'Cancelled'].includes(order.status) && (
+                <Link
+                  to={mode === 'DINE_IN' && tableToken ? '/dine-in' : '/menu'}
+                  className="block w-full text-center py-3.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-sm font-extrabold shadow"
+                >
+                  + Aur dishes order karein
+                </Link>
+              )}
 
             {/* Live Status Card */}
             <div className="bg-wine text-ivory rounded-3xl border border-gold/45 p-6 sm:p-8 shadow-luxury">
@@ -210,7 +238,7 @@ function OrderTrackingPage() {
                   </span>
                   <h2 className="font-serif text-3xl text-ivory font-bold mt-2">{order.orderNumber}</h2>
                   <p className="text-xs text-ivory/75 mt-1">
-                    Placed on {formatDateTime(order.createdAt)}
+                    Placed {getElapsedText(order.createdAt)} • {formatDateTime(order.createdAt)}
                   </p>
                 </div>
 
@@ -294,6 +322,12 @@ function OrderTrackingPage() {
                         />
                       </div>
                     </div>
+
+                    {['New Order', 'Accepted', 'Preparing'].includes(order.status) && (
+                      <p className="text-xs text-ivory/85 mb-5 italic">
+                        👨‍🍳 {CHEF_STATUS_NOTES[kitchenNoteIdx]}
+                      </p>
+                    )}
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
                       {stepsForOrder.map((st, idx) => {
