@@ -428,23 +428,21 @@ async function seedDatabase() {
     RestaurantSettings.collection.updateMany({}, { $unset: { logoUrl: 1 } }),
   ]);
 
-  // 5. Tables 1..10 with permanent signed QR tokens (text-only in DB)
+  // 5. Seed Table 01 initially if no tables exist (additional tables can be added in Admin)
   const tableCount = await Table.countDocuments();
   if (tableCount === 0) {
-    for (let num = 1; num <= 10; num += 1) {
-      const creds = generateTableQrCredentials(num, 1);
-      await Table.create({
-        tableNumber: num,
-        displayName: `Table ${String(num).padStart(2, '0')}`,
-        seatingCapacity: num <= 4 ? 4 : num <= 8 ? 6 : 8,
-        qrToken: creds.qrToken,
-        qrSignature: creds.qrSignature,
-        qrVersion: creds.qrVersion,
-        isActive: true,
-        status: 'Available',
-      });
-    }
-    console.log('[Seed] Seeded 10 dining tables with permanent signed QR tokens (text-only)');
+    const creds = generateTableQrCredentials(1, 1);
+    await Table.create({
+      tableNumber: 1,
+      displayName: 'Table 01',
+      seatingCapacity: 4,
+      qrToken: creds.qrToken,
+      qrSignature: creds.qrSignature,
+      qrVersion: creds.qrVersion,
+      isActive: true,
+      status: 'Available',
+    });
+    console.log('[Seed] Seeded initial Table 01 with permanent signed QR token');
   }
 }
 

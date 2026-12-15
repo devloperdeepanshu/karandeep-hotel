@@ -129,7 +129,7 @@ function AdminLayout() {
             </button>
           </div>
 
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -138,10 +138,10 @@ function AdminLayout() {
                   to={item.to}
                   onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-4 py-3 text-sm transition-colors border-l-2 ${
+                    `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-colors ${
                       isActive
-                        ? 'bg-burgundy text-gold border-gold font-semibold'
-                        : 'text-ivory/80 border-transparent hover:bg-burgundy/40 hover:text-ivory'
+                        ? 'bg-burgundy text-gold shadow-sm'
+                        : 'text-ivory/85 hover:bg-burgundy/40 hover:text-ivory'
                     }`
                   }
                 >
@@ -187,13 +187,13 @@ function AdminLayout() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 border border-gold/40 text-wine"
+              className="lg:hidden p-2 rounded-xl border border-gold/40 text-wine"
               aria-label="Open Sidebar"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-800">
-              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
               <span>Live Real-Time Sync Active</span>
             </div>
           </div>
@@ -202,9 +202,9 @@ function AdminLayout() {
             <button
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs border transition-colors ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
                 soundEnabled
-                  ? 'bg-burgundy/10 border-burgundy text-burgundy font-semibold'
+                  ? 'bg-burgundy/10 border-burgundy text-burgundy'
                   : 'bg-cream border-gold/40 text-charcoal/70'
               }`}
               title="Toggle Incoming Order Alert Chime"

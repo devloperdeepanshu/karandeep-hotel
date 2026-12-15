@@ -1,5 +1,11 @@
 const express = require('express');
 const RestaurantSettings = require('../models/RestaurantSettings');
+const Order = require('../models/Order');
+const DiningSession = require('../models/DiningSession');
+const Payment = require('../models/Payment');
+const Customer = require('../models/Customer');
+const WhatsAppLog = require('../models/WhatsAppLog');
+const Table = require('../models/Table');
 const { requireAdminAuth, requireRoles } = require('../middleware/auth');
 
 const router = express.Router();
@@ -73,6 +79,49 @@ router.put('/', requireAdminAuth, requireRoles('OWNER', 'MANAGER'), async (req, 
     return res.json({ settings });
   } catch (err) {
     return res.status(400).json({ message: 'Failed to save settings', error: err.message });
+  }
+});
+
+// OWNER ONLY: Fresh start — clear past orders/sessions/logs (and optionally trim to Table 01)
+router.post('/fresh-start', requireAdminAuth, requireRoles('OWNER'), async (req, res) => {
+  try {
+    if (req.body?.confirm !== 'FRESH_START') {
+      return res.status(400).json({ message: 'Confirmation keyword FRESH_START is required' });
+    }
+    const keepSingleTable = Boolean(req.body?.keepSingleTable);
+
+    const [ordersDel, sessionsDel, paymentsDel, customersDel, logsDel] = await Promise.all([
+      Order.deleteMany({}),
+      DiningSession.deleteMany({}),
+      Payment.deleteMany({}),
+      Customer.deleteMany({}),
+      WhatsAppLog.deleteMany({}),
+    ]);
+
+    if (keepSingleTable) {
+      await Table.deleteMany({ tableNumber: { $ne: 1 } });
+    }
+    await Table.updateMany({}, { $set: { status: 'Available', currentSession: null } });
+
+    const remainingTables = await Table.countDocuments();
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin').emit('table:updated', { freshStart: true });
+    }
+
+    return res.json({
+      message: 'Fresh start completed',
+      deleted: {
+        orders: ordersDel.deletedCount,
+        sessions: sessionsDel.deletedCount,
+        payments: paymentsDel.deletedCount,
+        customers: customersDel.deletedCount,
+        whatsappLogs: logsDel.deletedCount,
+      },
+      remainingTables,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Fresh start failed', error: err.message });
   }
 });
 

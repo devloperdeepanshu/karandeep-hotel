@@ -522,6 +522,125 @@ router.patch('/:id/status', requireAdminAuth, async (req, res) => {
   }
 });
 
+// ADMIN / STAFF: Remove an item or adjust item quantity inside an active order
+router.patch('/:id/items', requireAdminAuth, async (req, res) => {
+  try {
+    const { removeIndex, itemIndex, quantity } = req.body;
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    if (['Completed', 'Cancelled'].includes(order.status)) {
+      return res.status(400).json({ message: `Cannot edit items on a ${order.status} order` });
+    }
+
+    let changeNote = '';
+    const nextItems = order.items.map((it) => (it.toObject ? it.toObject() : { ...it }));
+
+    if (removeIndex !== undefined && removeIndex !== null) {
+      const idx = Number(removeIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= nextItems.length) {
+        return res.status(400).json({ message: 'Invalid item index' });
+      }
+      if (nextItems.length <= 1) {
+        return res.status(400).json({
+          message: 'Cannot remove the last remaining item. Cancel the order instead.',
+        });
+      }
+      const removed = nextItems.splice(idx, 1)[0];
+      changeNote = `Removed "${removed.nameSnapshot}" by ${req.admin.name}`;
+    } else if (itemIndex !== undefined && quantity !== undefined) {
+      const idx = Number(itemIndex);
+      const nextQty = Number(quantity);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= nextItems.length) {
+        return res.status(400).json({ message: 'Invalid item index' });
+      }
+      if (!Number.isInteger(nextQty) || nextQty < 0) {
+        return res.status(400).json({ message: 'Invalid quantity' });
+      }
+      if (nextQty === 0) {
+        if (nextItems.length <= 1) {
+          return res.status(400).json({
+            message: 'Cannot remove the last remaining item. Cancel the order instead.',
+          });
+        }
+        const removed = nextItems.splice(idx, 1)[0];
+        changeNote = `Removed "${removed.nameSnapshot}" by ${req.admin.name}`;
+      } else {
+        const target = nextItems[idx];
+        const prevQty = target.quantity;
+        target.quantity = nextQty;
+        target.lineTotal = Math.round(target.priceSnapshot * nextQty * 100) / 100;
+        changeNote = `Updated "${target.nameSnapshot}" qty ${prevQty} -> ${nextQty} by ${req.admin.name}`;
+      }
+    } else {
+      return res.status(400).json({ message: 'Provide removeIndex or itemIndex with quantity' });
+    }
+
+    const subtotal =
+      Math.round(nextItems.reduce((sum, it) => sum + Number(it.lineTotal || 0), 0) * 100) / 100;
+
+    let deliveryCharge = 0;
+    if (order.orderType === 'HOME_DELIVERY') {
+      const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
+      const threshold = Number(settings?.freeDeliveryThreshold ?? 500);
+      const fee = Number(settings?.deliveryCharge ?? 40);
+      deliveryCharge = subtotal >= threshold ? 0 : fee;
+    }
+
+    const discountAmount = Math.min(subtotal, Number(order.discountAmount || 0));
+    const taxableAmount = Math.max(0, subtotal - discountAmount);
+    const taxRate = Number(order.taxRate || 0);
+    const taxAmount = Math.round(((taxableAmount * taxRate) / 100) * 100) / 100;
+    const grandTotal = Math.round((taxableAmount + deliveryCharge + taxAmount) * 100) / 100;
+
+    order.items = nextItems;
+    order.subtotal = subtotal;
+    order.discountAmount = discountAmount;
+    order.deliveryCharge = deliveryCharge;
+    order.taxAmount = taxAmount;
+    order.grandTotal = grandTotal;
+    order.statusHistory.push({
+      status: order.status,
+      changedAt: new Date(),
+      note: changeNote,
+    });
+    await order.save();
+
+    // Sync active DiningSession total if dine-in
+    if (order.diningSession) {
+      const session = await DiningSession.findById(order.diningSession);
+      if (session) {
+        const sessionOrders = await Order.find({ diningSession: session._id });
+        const activeTotal = sessionOrders
+          .filter((o) => o.status !== 'Cancelled')
+          .reduce((sum, o) => sum + o.grandTotal, 0);
+        session.totalAmount = Math.round(activeTotal * 100) / 100;
+        session.paymentStatus =
+          session.paidAmount >= session.totalAmount && session.totalAmount > 0
+            ? 'PAID'
+            : session.paidAmount > 0
+            ? 'PARTIAL'
+            : 'PENDING';
+        await session.save();
+      }
+    }
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin').emit('order:updated', order);
+      io.to(`order:${order.orderNumber}`).emit('order:updated', order);
+      if (order.table) {
+        io.to(`table:${order.table}`).emit('order:updated', order);
+        io.to('admin').emit('table:updated', { tableId: order.table, tableNumber: order.tableNumber });
+      }
+    }
+
+    return res.json({ order });
+  } catch (err) {
+    return res.status(500).json({ message: 'Failed to update order items', error: err.message });
+  }
+});
+
 // ADMIN: Record Payment for an order (Cash, UPI, Card, Verified Online)
 router.post('/:id/payment', requireAdminAuth, async (req, res) => {
   try {

@@ -201,12 +201,12 @@ function AdminTablesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
             disabled={downloadingAllPdf}
             onClick={handleDownloadAllQrPdf}
-            className="px-4 py-2.5 border border-burgundy text-burgundy hover:bg-burgundy/5 text-xs uppercase tracking-widest font-semibold inline-flex items-center gap-2"
+            className="px-4 py-2.5 rounded-full border border-burgundy text-burgundy hover:bg-burgundy/5 text-xs font-extrabold inline-flex items-center gap-2"
           >
             <FileDown className="w-4 h-4" />
             <span>{downloadingAllPdf ? 'Generating PDF...' : 'Download All Table QRs (PDF)'}</span>
@@ -224,7 +224,7 @@ function AdminTablesPage() {
               });
               setShowAddModal(true);
             }}
-            className="px-4 py-2.5 bg-burgundy text-ivory hover:bg-wine text-xs uppercase tracking-widest font-semibold inline-flex items-center gap-1.5"
+            className="px-5 py-2.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" /> Add Table
           </button>
@@ -239,7 +239,7 @@ function AdminTablesPage() {
           return (
             <div
               key={table._id}
-              className={`bg-white border-2 p-5 shadow-sm flex flex-col justify-between ${
+              className={`bg-white rounded-3xl border-2 p-5 shadow-sm flex flex-col justify-between ${
                 !table.isActive
                   ? 'border-charcoal/20 opacity-65'
                   : sess
