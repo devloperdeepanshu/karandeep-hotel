@@ -43,10 +43,11 @@ function DineInPage({ onOpenCart }) {
   const closeWelcome = useCallback(() => setShowWelcome(false), []);
 
   useEffect(() => {
-    if (urlToken) {
-      resolveTableToken(urlToken);
+    const activeTok = urlToken || tableToken;
+    if (activeTok) {
+      resolveTableToken(activeTok);
     }
-  }, [urlToken, resolveTableToken]);
+  }, [urlToken, tableToken, resolveTableToken]);
 
   async function handleRequestBill() {
     if (!tableToken || !activeSession) return;

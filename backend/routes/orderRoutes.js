@@ -14,6 +14,7 @@ const { orderLimiter } = require('../middleware/rateLimit');
 const { normalizePhone, isValidIndianPhone } = require('../middleware/validate');
 const { verifyTableQrTokenFormat } = require('../utils/qrToken');
 const { generateInvoicePdf } = require('../utils/pdfGenerator');
+const { reconcileTableSession } = require('../utils/sessionSettlement');
 const whatsappService = require('../services/whatsappService');
 
 const router = express.Router();
@@ -84,16 +85,13 @@ router.post('/', orderLimiter, async (req, res) => {
         return res.status(403).json({ message: 'This table is currently inactive. Please contact staff.' });
       }
 
-      // Find or create active DiningSession strictly bound to THIS table
+      // Reconcile any finished/stale session first, then find or create active DiningSession bound to THIS table
+      const reconciled = await reconcileTableSession(tableDoc._id, { io: req.app.get('io') });
+      tableDoc = reconciled.table || tableDoc;
+
       if (tableDoc.currentSession) {
         sessionDoc = await DiningSession.findOne({
           _id: tableDoc.currentSession,
-          table: tableDoc._id,
-          status: { $in: ['Active', 'Bill Requested'] },
-        });
-      }
-      if (!sessionDoc) {
-        sessionDoc = await DiningSession.findOne({
           table: tableDoc._id,
           status: { $in: ['Active', 'Bill Requested'] },
         });
@@ -481,75 +479,14 @@ router.patch('/:id/status', requireAdminAuth, async (req, res) => {
 
     // Sync dining session, auto-send WhatsApp bill on completion, and clear table when done
     let tableCleared = false;
-    let clearedTableNumber = null;
+    const io = req.app.get('io');
 
     if (order.diningSession && order.table) {
-      const session = await DiningSession.findById(order.diningSession);
-      if (session) {
-        const sessionOrders = await Order.find({ diningSession: session._id });
-        const billableOrders = sessionOrders.filter((o) => o.status !== 'Cancelled');
-        const activeTotal = billableOrders.reduce((sum, o) => sum + o.grandTotal, 0);
-        session.totalAmount = Math.round(activeTotal * 100) / 100;
-
-        const openOrders = sessionOrders.filter(
-          (o) => !['Completed', 'Cancelled'].includes(o.status)
-        );
-        const table = await Table.findById(order.table);
-
-        if (openOrders.length === 0) {
-          if (session.status !== 'Closed') {
-            session.status = 'Closed';
-            session.closedAt = session.closedAt || new Date();
-          }
-          await session.save();
-
-          if (
-            table &&
-            table.currentSession &&
-            table.currentSession.toString() === session._id.toString()
-          ) {
-            table.status = 'Available';
-            table.currentSession = null;
-            await table.save();
-            tableCleared = true;
-            clearedTableNumber = table.tableNumber;
-          }
-
-          if (status === 'Completed' && prevStatus !== 'Completed' && billableOrders.length > 0) {
-            const billOrderNums = billableOrders.map((o) => o.orderNumber);
-            const alreadySentBill = await WhatsAppLog.exists({
-              status: 'SENT',
-              $or: [
-                { sessionCode: session.sessionCode, eventType: 'SESSION_BILL' },
-                { orderNumber: { $in: billOrderNums }, eventType: 'ORDER_BILL' },
-              ],
-            });
-            if (!alreadySentBill) {
-              whatsappService.sendSessionBill(session, billableOrders).catch((e) => {
-                console.error('[WhatsApp Auto-Complete-Session-Bill Error]', e.message);
-              });
-            }
-          }
-        } else {
-          await session.save();
-          if (
-            table &&
-            table.currentSession &&
-            table.currentSession.toString() === session._id.toString()
-          ) {
-            if (openOrders.some((o) => o.status === 'Preparing')) {
-              table.status = 'Order Preparing';
-            } else if (openOrders.some((o) => ['New Order', 'Accepted'].includes(o.status))) {
-              table.status = 'Order Pending';
-            } else if (session.status === 'Bill Requested') {
-              table.status = 'Bill Requested';
-            } else {
-              table.status = 'Occupied';
-            }
-            await table.save();
-          }
-        }
-      }
+      const reconciled = await reconcileTableSession(order.table, {
+        triggerWhatsAppOnComplete: status === 'Completed' && prevStatus !== 'Completed',
+        io,
+      });
+      tableCleared = reconciled.tableCleared;
     } else if (status === 'Completed' && prevStatus !== 'Completed') {
       const alreadySentBill = await WhatsAppLog.exists({
         orderNumber: order.orderNumber,
@@ -563,22 +500,12 @@ router.patch('/:id/status', requireAdminAuth, async (req, res) => {
       }
     }
 
-    const io = req.app.get('io');
     if (io) {
       io.to('admin').emit('order:updated', order);
       io.to(`order:${order.orderNumber}`).emit('order:updated', order);
       if (order.table) {
         io.to(`table:${order.table}`).emit('order:updated', order);
-        if (tableCleared) {
-          io.to('admin').emit('table:updated', {
-            tableId: order.table,
-            tableNumber: clearedTableNumber,
-            status: 'Available',
-          });
-          io.to(`table:${order.table}`).emit('session:closed', {
-            tableNumber: clearedTableNumber,
-          });
-        } else {
+        if (!tableCleared) {
           io.to('admin').emit('table:updated', {
             tableId: order.table,
             tableNumber: order.tableNumber,
@@ -752,6 +679,12 @@ router.post('/:id/payment', requireAdminAuth, async (req, res) => {
     }
 
     const io = req.app.get('io');
+    let tableCleared = false;
+    if (order.diningSession && order.table) {
+      const reconciled = await reconcileTableSession(order.table, { io });
+      tableCleared = reconciled.tableCleared;
+    }
+
     if (io) {
       io.to('admin').emit('order:updated', order);
       io.to(`order:${order.orderNumber}`).emit('order:updated', order);
@@ -769,7 +702,7 @@ router.post('/:id/payment', requireAdminAuth, async (req, res) => {
       });
     }
 
-    return res.json({ order, payment });
+    return res.json({ order, payment, tableCleared });
   } catch (err) {
     return res.status(500).json({ message: 'Failed to record payment', error: err.message });
   }

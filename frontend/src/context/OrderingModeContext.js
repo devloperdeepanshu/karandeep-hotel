@@ -110,6 +110,11 @@ export function OrderingModeProvider({ children }) {
     };
   }, [tableInfo?.id, tableToken, resolveTableToken]);
 
+  const refreshTableSession = useCallback(
+    () => (tableToken ? resolveTableToken(tableToken) : Promise.resolve(null)),
+    [tableToken, resolveTableToken]
+  );
+
   return (
     <OrderingModeContext.Provider
       value={{
@@ -122,7 +127,7 @@ export function OrderingModeProvider({ children }) {
         tableError,
         resolveTableToken,
         switchToHomeDelivery,
-        refreshTableSession: () => (tableToken ? resolveTableToken(tableToken) : Promise.resolve(null)),
+        refreshTableSession,
       }}
     >
       {children}

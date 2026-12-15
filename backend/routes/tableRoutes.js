@@ -1,7 +1,6 @@
 const express = require('express');
 const Table = require('../models/Table');
 const DiningSession = require('../models/DiningSession');
-const Order = require('../models/Order');
 const RestaurantSettings = require('../models/RestaurantSettings');
 const { requireAdminAuth, requireRoles } = require('../middleware/auth');
 const {
@@ -11,6 +10,7 @@ const {
   buildDineInUrl,
 } = require('../utils/qrToken');
 const { generateTableQrPdf } = require('../utils/pdfGenerator');
+const { reconcileTableSession } = require('../utils/sessionSettlement');
 
 const router = express.Router();
 
@@ -38,36 +38,23 @@ router.get('/resolve', async (req, res) => {
       return res.status(403).json({ message: 'This table is currently inactive. Please ask our staff for assistance.' });
     }
 
-    let activeSession = null;
-    let sessionOrders = [];
-    if (table.currentSession) {
-      activeSession = await DiningSession.findOne({
-        _id: table.currentSession,
-        table: table._id,
-        status: { $in: ['Active', 'Bill Requested'] },
-      }).lean();
-      if (activeSession) {
-        sessionOrders = await Order.find({
-          diningSession: activeSession._id,
-          table: table._id,
-        })
-          .sort({ createdAt: -1 })
-          .lean();
-      }
-    }
+    const reconciled = await reconcileTableSession(table._id, {
+      io: req.app.get('io'),
+    });
+    const freshTable = reconciled.table || table;
 
     return res.json({
       table: {
-        id: table._id,
-        tableNumber: table.tableNumber,
-        displayName: table.displayName,
-        seatingCapacity: table.seatingCapacity,
-        status: table.status,
+        id: freshTable._id,
+        tableNumber: freshTable.tableNumber,
+        displayName: freshTable.displayName,
+        seatingCapacity: freshTable.seatingCapacity,
+        status: freshTable.status,
       },
-      activeSession,
-      sessionOrders,
+      activeSession: reconciled.activeSession,
+      sessionOrders: reconciled.sessionOrders,
       welcomeMessage: 'Welcome to KaranDeep',
-      tableMessage: `You are dining at Table ${String(table.tableNumber).padStart(2, '0')}`,
+      tableMessage: `You are dining at Table ${String(freshTable.tableNumber).padStart(2, '0')}`,
     });
   } catch (err) {
     return res.status(500).json({ message: 'Failed to resolve table QR', error: err.message });
@@ -77,6 +64,14 @@ router.get('/resolve', async (req, res) => {
 // ADMIN: List all tables with active session & orders
 router.get('/', requireAdminAuth, requireRoles('OWNER', 'MANAGER'), async (req, res) => {
   try {
+    const rawTables = await Table.find().select('_id currentSession status').lean();
+    const io = req.app.get('io');
+    await Promise.all(
+      rawTables
+        .filter((t) => t.currentSession || t.status !== 'Available')
+        .map((t) => reconcileTableSession(t._id, { io }))
+    );
+
     const tables = await Table.find()
       .populate({
         path: 'currentSession',
