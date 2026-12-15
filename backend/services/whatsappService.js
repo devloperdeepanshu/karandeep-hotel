@@ -185,7 +185,8 @@ function buildOrderBillText(order, settings) {
   if (order.discountAmount > 0) lines.push(`Discount: -${formatMoney(order.discountAmount)}`);
   if (order.deliveryCharge > 0) lines.push(`Delivery Charge: ${formatMoney(order.deliveryCharge)}`);
 
-  lines.push(`✅ *Grand Total Paid:* ${formatMoney(order.grandTotal)}`);
+  const totalLabel = order.paymentStatus === 'PAID' ? '✅ *Grand Total Paid:*' : '🧾 *Grand Total:*';
+  lines.push(`${totalLabel} ${formatMoney(order.grandTotal)}`);
   lines.push(`💳 Payment: ${order.paymentMethod} (${order.paymentStatus})`);
   lines.push('');
   lines.push(`⭐ *Rate Your Meal (Animated 5-Star Card):*`);
@@ -231,7 +232,8 @@ function buildSessionBillText(session, orders, settings) {
     `Subtotal: ${formatMoney(subtotalSum)}`,
   ];
   if (discountSum > 0) lines.push(`Discount: -${formatMoney(discountSum)}`);
-  lines.push(`✅ *Total Paid:* ${formatMoney(grandSum)}`);
+  const sessionTotalLabel = session.paymentStatus === 'PAID' ? '✅ *Total Paid:*' : '🧾 *Total Bill:*';
+  lines.push(`${sessionTotalLabel} ${formatMoney(grandSum)}`);
   lines.push(`💳 Status: ${session.paymentStatus}`);
   if (primaryOrderNum) {
     lines.push('');
@@ -666,6 +668,7 @@ async function sendSessionBill(session, orders) {
       },
       {
         eventType: 'SESSION_BILL',
+        orderNumber: primaryOrder.orderNumber || '',
         sessionCode: session.sessionCode,
         preview: `[PDF Session Bill] ${caption}`,
       }

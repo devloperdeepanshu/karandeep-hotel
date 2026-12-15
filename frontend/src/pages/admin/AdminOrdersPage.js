@@ -40,7 +40,7 @@ function getNextActions(order) {
     case 'Accepted':
       return ['Preparing', 'Cancelled'];
     case 'Preparing':
-      return ['Ready', 'Cancelled'];
+      return ['Ready', 'Completed', 'Cancelled'];
     case 'Ready':
       return isDelivery ? ['Out for Delivery', 'Completed'] : ['Completed'];
     case 'Out for Delivery':
@@ -303,6 +303,7 @@ function AdminOrdersPage() {
   const [payMethod, setPayMethod] = useState('CASH');
   const [payRef, setPayRef] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [statusNotice, setStatusNotice] = useState('');
 
   const fetchOrders = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -352,6 +353,20 @@ function AdminOrdersPage() {
     try {
       const { data } = await api.patch(`/orders/${orderId}/status`, { status: nextStatus });
       setOrders((prev) => prev.map((o) => (o._id === orderId ? data.order : o)));
+      if (nextStatus === 'Completed') {
+        if (data.tableCleared && data.order?.tableNumber) {
+          setStatusNotice(
+            `Order ${data.order.orderNumber} completed — customer bill sent & Table ${padTableNumber(
+              data.order.tableNumber
+            )} cleared to Available.`
+          );
+        } else {
+          setStatusNotice(
+            `Order ${data.order?.orderNumber || ''} completed — customer bill sent automatically.`
+          );
+        }
+        setTimeout(() => setStatusNotice(''), 5500);
+      }
     } catch (err) {
       fetchOrders(true);
       alert(err.response?.data?.message || 'Could not update status');
@@ -514,6 +529,22 @@ function AdminOrdersPage() {
           </button>
         </div>
       </div>
+
+      {statusNotice && (
+        <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-sm text-emerald-950 font-semibold">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>{statusNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusNotice('')}
+            className="text-xs font-bold text-emerald-800 hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-sm text-red-900">

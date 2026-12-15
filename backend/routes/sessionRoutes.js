@@ -3,6 +3,7 @@ const DiningSession = require('../models/DiningSession');
 const Table = require('../models/Table');
 const Order = require('../models/Order');
 const Payment = require('../models/Payment');
+const WhatsAppLog = require('../models/WhatsAppLog');
 const { requireAdminAuth, requireRoles } = require('../middleware/auth');
 const { verifyTableQrTokenFormat } = require('../utils/qrToken');
 const whatsappService = require('../services/whatsappService');
@@ -144,11 +145,18 @@ router.post('/:id/close', requireAdminAuth, requireRoles('OWNER', 'MANAGER'), as
       io.to(`table:${table._id}`).emit('session:closed', { tableNumber: table.tableNumber });
     }
 
-    // Automatically send consolidated table final bill on WhatsApp if customer phone was recorded
+    // Automatically send consolidated table final bill on WhatsApp if not already sent
     if (markPaid) {
-      whatsappService.sendSessionBill(session, billableOrders).catch((e) => {
-        console.error('[WhatsApp Auto-Session-Bill Error]', e.message);
+      const alreadySentBill = await WhatsAppLog.exists({
+        sessionCode: session.sessionCode,
+        eventType: 'SESSION_BILL',
+        status: 'SENT',
       });
+      if (!alreadySentBill) {
+        whatsappService.sendSessionBill(session, billableOrders).catch((e) => {
+          console.error('[WhatsApp Auto-Session-Bill Error]', e.message);
+        });
+      }
     }
 
     return res.json({ session, table });
