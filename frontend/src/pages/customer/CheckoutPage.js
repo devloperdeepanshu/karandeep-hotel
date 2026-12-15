@@ -13,6 +13,7 @@ import api from '../../services/api';
 import { useCart } from '../../context/CartContext';
 import { useOrderingMode } from '../../context/OrderingModeContext';
 import { useSettings } from '../../context/SettingsContext';
+import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, padTableNumber } from '../../utils/format';
 
 function createIdempotencyKey() {
@@ -38,6 +39,7 @@ function CheckoutPage() {
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(isDineIn ? 'PAY_AT_COUNTER' : 'CASH');
   const [submitting, setSubmitting] = useState(false);
+  const [orderPlaced, setOrderPlaced] = useState(false);
   const [error, setError] = useState('');
 
   const idempotencyKey = useMemo(() => createIdempotencyKey(), []);
@@ -98,16 +100,25 @@ function CheckoutPage() {
         localStorage.setItem('karandeep_recent_orders', JSON.stringify(next));
       } catch (_e) {}
 
+      setOrderPlaced(true);
       clearCart();
       if (isDineIn) {
-        await refreshTableSession();
+        refreshTableSession();
       }
-      navigate(`/track/${createdOrder.orderNumber}`);
+      navigate(`/track/${createdOrder.orderNumber}`, {
+        replace: true,
+        state: { initialOrder: createdOrder },
+      });
     } catch (err) {
+      setOrderPlaced(false);
       setError(err.response?.data?.message || 'Failed to place order. Please try again.');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (orderPlaced) {
+    return <LuxuryLoader label="Order confirmed! Opening your live tracker..." />;
   }
 
   if (items.length === 0) {

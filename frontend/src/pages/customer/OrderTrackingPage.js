@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Clock,
   CheckCircle2,
@@ -20,9 +20,16 @@ import { formatINR, formatDateTime, padTableNumber } from '../../utils/format';
 function OrderTrackingPage() {
   const { orderNumber } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialOrder =
+    location.state?.initialOrder &&
+    location.state.initialOrder.orderNumber === orderNumber
+      ? location.state.initialOrder
+      : null;
+
   const [lookupInput, setLookupInput] = useState(orderNumber || '');
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(Boolean(orderNumber));
+  const [order, setOrder] = useState(initialOrder);
+  const [loading, setLoading] = useState(Boolean(orderNumber) && !initialOrder);
   const [error, setError] = useState('');
   const [recentOrders, setRecentOrders] = useState([]);
 
@@ -33,27 +40,29 @@ function OrderTrackingPage() {
     } catch (_e) {}
   }, []);
 
-  const fetchOrder = useCallback(async (num) => {
+  const fetchOrder = useCallback(async (num, silent = false) => {
     if (!num) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     try {
       const { data } = await api.get(`/orders/track/${encodeURIComponent(num.trim())}`);
       setOrder(data.order);
     } catch (err) {
-      setError(err.response?.data?.message || 'Order not found');
-      setOrder(null);
+      if (!silent) {
+        setError(err.response?.data?.message || 'Order not found');
+        setOrder(null);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (orderNumber) {
       setLookupInput(orderNumber);
-      fetchOrder(orderNumber);
+      fetchOrder(orderNumber, Boolean(initialOrder));
     }
-  }, [orderNumber, fetchOrder]);
+  }, [orderNumber, fetchOrder, initialOrder]);
 
   useEffect(() => {
     if (!order?.orderNumber) return undefined;
