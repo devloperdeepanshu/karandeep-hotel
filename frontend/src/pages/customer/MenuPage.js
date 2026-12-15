@@ -41,16 +41,45 @@ function categoryEmoji(name = '') {
 
 const MOOD_FILTERS = [
   { key: 'ALL', label: 'All Moods' },
+  { key: 'SABZI_ROTI', label: '🍛 Sabzi & Roti' },
   { key: 'CHEFS_PICK', label: "🔥 Chef's Picks" },
-  { key: 'PANEER_CURRIES', label: '🧀 Curries & Paneer' },
+  { key: 'PANEER_CURRIES', label: '🧀 Paneer & Curries' },
   { key: 'SNACKS_CHAAT', label: '⚡ Snacks & Chaat' },
   { key: 'BREADS_RICE', label: '🫓 Breads & Rice' },
   { key: 'SWEETS_DRINKS', label: '🍮 Sweets & Drinks' },
 ];
 
+const ALL_VIEW_CATEGORY_ORDER = [
+  'Main Course',
+  'Breads / Roti',
+  'Paneer Special',
+  'Rice',
+  'Salad / Raita',
+  'KaranDeep Special',
+  'Special Thali',
+  'Starter / Snacks',
+  'Sizzlers',
+  'Chinese',
+  'South Indian',
+  'Pizza Corner',
+  'Chaat Counter',
+  'Soups',
+  'Desserts',
+  'Sweets',
+  'Drinks / Beverages',
+];
+
+function getCategoryPriority(name = '') {
+  const idx = ALL_VIEW_CATEGORY_ORDER.findIndex(
+    (c) => c.toLowerCase() === String(name).trim().toLowerCase()
+  );
+  return idx >= 0 ? idx : 99;
+}
+
 function matchesMood(item, moodKey) {
   if (moodKey === 'ALL') return true;
   const cat = (item.categoryName || '').toLowerCase();
+  if (moodKey === 'SABZI_ROTI') return cat.includes('main course') || cat.includes('paneer') || cat.includes('bread') || cat.includes('roti');
   if (moodKey === 'CHEFS_PICK') return Boolean(item.isPopular || item.isRecommended || item.isSpecial);
   if (moodKey === 'PANEER_CURRIES') return cat.includes('paneer') || cat.includes('main course') || cat.includes('karandeep special') || cat.includes('thali');
   if (moodKey === 'SNACKS_CHAAT') return cat.includes('starter') || cat.includes('chaat') || cat.includes('pizza') || cat.includes('chinese') || cat.includes('sizzler') || cat.includes('south');
@@ -157,9 +186,44 @@ function MenuPage({ onOpenCart, embedded = false }) {
     });
   }, [items, selectedCategory, onlyPopular, moodFilter, searchTerm]);
 
+  const sortedCategories = useMemo(
+    () =>
+      [...categories].sort(
+        (a, b) => getCategoryPriority(a.name) - getCategoryPriority(b.name)
+      ),
+    [categories]
+  );
+
+  const popularShowcase = useMemo(() => {
+    const popularPool = items.filter(
+      (i) => i.isAvailable && (i.isPopular || i.isRecommended)
+    );
+    // Prioritize a delicious mix of Sabzi, Paneer, Roti/Naan, and Favorites right at the top
+    const topCategories = ['Main Course', 'Paneer Special', 'Breads / Roti', 'KaranDeep Special'];
+    const picked = [];
+    topCategories.forEach((catName) => {
+      const catMatches = popularPool.filter(
+        (i) => (i.categoryName || '').toLowerCase() === catName.toLowerCase()
+      );
+      catMatches.slice(0, 2).forEach((m) => picked.push(m));
+    });
+    for (const item of popularPool) {
+      if (picked.length >= 9) break;
+      if (!picked.some((p) => p._id === item._id)) picked.push(item);
+    }
+    return picked.slice(0, 9);
+  }, [items]);
+
+  const showPopularSection =
+    selectedCategory === 'ALL' &&
+    !onlyPopular &&
+    moodFilter === 'ALL' &&
+    !searchTerm.trim() &&
+    popularShowcase.length > 0;
+
   const groupedByCategory = useMemo(() => {
     const map = new Map();
-    categories.forEach((c) => map.set(c._id, { category: c, items: [] }));
+    sortedCategories.forEach((c) => map.set(c._id, { category: c, items: [] }));
     filteredItems.forEach((item) => {
       if (map.has(item.category)) {
         map.get(item.category).items.push(item);
@@ -169,8 +233,10 @@ function MenuPage({ onOpenCart, embedded = false }) {
         map.get(key).items.push(item);
       }
     });
-    return Array.from(map.values()).filter((g) => g.items.length > 0);
-  }, [categories, filteredItems]);
+    return Array.from(map.values())
+      .filter((g) => g.items.length > 0)
+      .sort((a, b) => getCategoryPriority(a.category.name) - getCategoryPriority(b.category.name));
+  }, [sortedCategories, filteredItems]);
 
   if (loading) {
     return <LuxuryLoader label="Loading the KaranDeep Menu..." />;
@@ -353,7 +419,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
             >
               All ({items.length})
             </button>
-            {categories.map((cat) => {
+            {sortedCategories.map((cat) => {
               const catQty = cartCountByCategory[cat.name] || 0;
               return (
                 <button
@@ -457,6 +523,43 @@ function MenuPage({ onOpenCart, embedded = false }) {
 
       {/* Menu Grid */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8 sm:space-y-12">
+        {showPopularSection && (
+          <section>
+            <div className="flex items-baseline justify-between border-b border-gold/30 pb-2.5 mb-5">
+              <div>
+                <h2 className="font-serif text-2xl sm:text-3xl text-wine font-bold">
+                  ⭐ Popular &amp; Must-Try Dishes
+                </h2>
+                <p className="text-xs text-charcoal/65 mt-0.5">
+                  Customer favourites across Sabzi, Paneer, Breads &amp; House Specials
+                </p>
+              </div>
+              <span className="text-xs px-3 py-1 rounded-full bg-gold/25 text-wine font-extrabold">
+                Top {popularShowcase.length} Picks
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+              {popularShowcase.map((item) => {
+                const hasVars = Array.isArray(item.variants) && item.variants.length > 0;
+                const variantQtys = hasVars
+                  ? item.variants
+                      .map((v) => `${v.label}:${qtyByKey[`item:${item._id}:${v.label}`] || 0}`)
+                      .join('|')
+                  : '';
+                return (
+                  <MenuItemCard
+                    key={`pop-${item._id}`}
+                    item={item}
+                    qty={hasVars ? 0 : (qtyByKey[`item:${item._id}:`] || 0)}
+                    variantQtys={variantQtys}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {groupedByCategory.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-3xl border border-gold/30 p-8">
             <h3 className="font-serif text-3xl text-wine mb-2">No dishes matched your filter</h3>
