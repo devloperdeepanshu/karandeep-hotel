@@ -25,6 +25,7 @@ function HomePage() {
   const [popularItems, setPopularItems] = useState([]);
   const [specialItems, setSpecialItems] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [guestReviews, setGuestReviews] = useState({ averageRating: 0, totalReviews: 0, reviews: [] });
   const { qtyByKey, addItem } = useCart();
   const { switchToHomeDelivery, mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
@@ -32,16 +33,26 @@ function HomePage() {
 
   useEffect(() => {
     let active = true;
-    api
-      .get('/menu')
-      .then(({ data }) => {
+    Promise.allSettled([api.get('/menu'), api.get('/reviews/public')]).then(
+      ([menuRes, reviewRes]) => {
         if (!active) return;
-        const all = data.items || [];
-        setPopularItems(all.filter((i) => i.isPopular && i.isAvailable).slice(0, 6));
-        setSpecialItems(all.filter((i) => i.isSpecial && i.isAvailable).slice(0, 6));
-        setOffers(data.offers || []);
-      })
-      .catch(() => {});
+        if (menuRes.status === 'fulfilled') {
+          const data = menuRes.value.data || {};
+          const all = data.items || [];
+          setPopularItems(all.filter((i) => i.isPopular && i.isAvailable).slice(0, 6));
+          setSpecialItems(all.filter((i) => i.isSpecial && i.isAvailable).slice(0, 6));
+          setOffers(data.offers || []);
+        }
+        if (reviewRes.status === 'fulfilled') {
+          const rData = reviewRes.value.data || {};
+          setGuestReviews({
+            averageRating: rData.averageRating || 0,
+            totalReviews: rData.totalReviews || 0,
+            reviews: rData.reviews || [],
+          });
+        }
+      }
+    );
     return () => {
       active = false;
     };
@@ -370,29 +381,96 @@ function HomePage() {
         </div>
       </section>
 
-      {/* 6. THE KARANDEEP STANDARD */}
+      {/* 6. THE KARANDEEP STANDARD & VERIFIED GUEST RATINGS */}
       <section className="py-14 bg-cream/70 border-y border-gold/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-xl mx-auto mb-10">
-            <span className="inline-block px-4 py-1 rounded-full bg-white text-burgundy text-xs font-extrabold mb-2">
-              Our Promise
-            </span>
-            <h2 className="font-serif text-4xl text-wine font-bold">The KaranDeep Standard</h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {hospitalityPillars.map((pillar) => (
-              <div key={pillar.title} className="bg-white rounded-3xl border border-gold/30 p-6 shadow-card">
-                <div className="flex gap-1 text-gold mb-3">
-                  <Star className="w-4 h-4 fill-gold" />
-                  <Star className="w-4 h-4 fill-gold" />
-                  <Star className="w-4 h-4 fill-gold" />
-                </div>
-                <h3 className="font-serif text-xl font-bold text-wine mb-1">{pillar.title}</h3>
-                <p className="text-xs font-bold text-burgundy mb-3">{pillar.subtitle}</p>
-                <p className="text-sm text-charcoal/80 leading-relaxed">{pillar.detail}</p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+          {guestReviews.reviews.length > 0 && (
+            <div>
+              <div className="text-center max-w-xl mx-auto mb-8">
+                <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-white text-burgundy text-xs font-extrabold mb-2 border border-gold/30">
+                  <Star className="w-3.5 h-3.5 text-gold fill-gold" />
+                  {guestReviews.averageRating} / 5 • {guestReviews.totalReviews} Verified Guest Ratings
+                </span>
+                <h2 className="font-serif text-4xl text-wine font-bold">Loved by Our Guests</h2>
               </div>
-            ))}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {guestReviews.reviews.slice(0, 6).map((rev) => (
+                  <div key={rev._id} className="bg-white rounded-3xl border border-gold/30 p-6 shadow-card flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex gap-0.5 text-gold">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-4 h-4 ${
+                                n <= rev.rating ? 'fill-gold text-gold' : 'text-charcoal/20'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cream text-burgundy">
+                          {rev.orderType === 'DINE_IN'
+                            ? `Table ${String(rev.tableNumber || 1).padStart(2, '0')}`
+                            : 'Home Delivery'}
+                        </span>
+                      </div>
+
+                      {rev.tags?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mb-3">
+                          {rev.tags.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-ivory text-wine border border-gold/25"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {rev.comment ? (
+                        <p className="text-sm text-charcoal/85 leading-relaxed italic">
+                          &ldquo;{rev.comment}&rdquo;
+                        </p>
+                      ) : (
+                        <p className="text-sm text-charcoal/70 leading-relaxed">
+                          Rated {rev.rating} out of 5 stars after dining with KaranDeep.
+                        </p>
+                      )}
+                    </div>
+
+                    <p className="mt-4 pt-3 border-t border-cream text-xs font-extrabold text-wine">
+                      {rev.customerName || 'KaranDeep Guest'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <div className="text-center max-w-xl mx-auto mb-10">
+              <span className="inline-block px-4 py-1 rounded-full bg-white text-burgundy text-xs font-extrabold mb-2">
+                Our Promise
+              </span>
+              <h2 className="font-serif text-4xl text-wine font-bold">The KaranDeep Standard</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {hospitalityPillars.map((pillar) => (
+                <div key={pillar.title} className="bg-white rounded-3xl border border-gold/30 p-6 shadow-card">
+                  <div className="flex gap-1 text-gold mb-3">
+                    <Star className="w-4 h-4 fill-gold" />
+                    <Star className="w-4 h-4 fill-gold" />
+                    <Star className="w-4 h-4 fill-gold" />
+                  </div>
+                  <h3 className="font-serif text-xl font-bold text-wine mb-1">{pillar.title}</h3>
+                  <p className="text-xs font-bold text-burgundy mb-3">{pillar.subtitle}</p>
+                  <p className="text-sm text-charcoal/80 leading-relaxed">{pillar.detail}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

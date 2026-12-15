@@ -30,6 +30,7 @@ const sessionRoutes = require('./routes/sessionRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const whatsappRoutes = require('./routes/whatsappRoutes');
+const reviewRoutes = require('./routes/reviewRoutes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -112,6 +113,7 @@ app.use('/api/sessions', sessionRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/reviews', reviewRoutes);
 
 // Global error handler
 app.use((err, _req, res, _next) => {

@@ -10,6 +10,7 @@ import {
   Search,
   XCircle,
   MessageCircle,
+  Star,
 } from 'lucide-react';
 import api, { BACKEND_ORIGIN } from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -208,6 +209,12 @@ function OrderTrackingPage() {
                   <span className="px-4 py-2 rounded-full bg-gold text-wine text-xs font-extrabold">
                     {order.status}
                   </span>
+                  <Link
+                    to={`/rate/${encodeURIComponent(order.orderNumber)}`}
+                    className="px-4 py-2 rounded-full bg-gold/25 border border-gold text-gold hover:bg-gold hover:text-wine text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Star className="w-3.5 h-3.5 fill-current" /> Rate Meal
+                  </Link>
                   <a
                     href={`${BACKEND_ORIGIN}/api/orders/${encodeURIComponent(order.orderNumber)}/invoice-pdf`}
                     target="_blank"

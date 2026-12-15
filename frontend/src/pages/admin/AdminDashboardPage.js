@@ -13,6 +13,9 @@ import {
   ArrowRight,
   RefreshCw,
   AlertCircle,
+  Star,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -21,6 +24,7 @@ import { formatINR } from '../../utils/format';
 
 function AdminDashboardPage() {
   const [summary, setSummary] = useState(null);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -30,8 +34,18 @@ function AdminDashboardPage() {
     else setRefreshing(true);
     setError('');
     try {
-      const { data } = await api.get('/analytics/summary', { params: { range: 'today' } });
-      setSummary(data);
+      const [summaryRes, reviewsRes] = await Promise.allSettled([
+        api.get('/analytics/summary', { params: { range: 'today' } }),
+        api.get('/reviews'),
+      ]);
+      if (summaryRes.status === 'fulfilled') {
+        setSummary(summaryRes.value.data);
+      } else {
+        throw summaryRes.reason;
+      }
+      if (reviewsRes.status === 'fulfilled') {
+        setReviews(reviewsRes.value.data?.reviews || []);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load dashboard metrics. Please retry.');
     } finally {
@@ -45,13 +59,27 @@ function AdminDashboardPage() {
     const socket = getSocket();
     socket.emit('join:admin');
     const onOrderChange = () => loadSummary(true);
+    const onReviewNew = (review) => {
+      setReviews((prev) => [review, ...prev.filter((r) => r._id !== review._id)].slice(0, 50));
+    };
     socket.on('order:new', onOrderChange);
     socket.on('order:updated', onOrderChange);
+    socket.on('review:new', onReviewNew);
     return () => {
       socket.off('order:new', onOrderChange);
       socket.off('order:updated', onOrderChange);
+      socket.off('review:new', onReviewNew);
     };
   }, [loadSummary]);
+
+  const handleToggleReviewVisibility = async (review) => {
+    try {
+      const { data } = await api.patch(`/reviews/${review._id}`, {
+        isPublished: !review.isPublished,
+      });
+      setReviews((prev) => prev.map((r) => (r._id === review._id ? data.review : r)));
+    } catch (_err) {}
+  };
 
   if (loading && !summary) {
     return <LuxuryLoader label="Loading today's restaurant overview..." />;
@@ -225,6 +253,91 @@ function AdminDashboardPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Live Verified Guest Ratings (from WhatsApp Polls & /rate mini-page) */}
+      <div className="bg-white rounded-3xl border border-gold/35 p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream pb-3 mb-4">
+          <h2 className="font-sans text-xl font-extrabold text-wine flex items-center gap-2">
+            <Star className="w-5 h-5 text-gold fill-gold" /> Live Guest Ratings
+          </h2>
+          <span className="text-xs font-bold text-charcoal/65">
+            Collected automatically via WhatsApp Poll &amp; Rating Mini-Page
+          </span>
+        </div>
+        {reviews.length === 0 ? (
+          <p className="text-sm text-charcoal/65 py-8 text-center">
+            No customer ratings submitted yet. Star polls are automatically dispatched on WhatsApp when bills are sent.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {reviews.slice(0, 9).map((rev) => (
+              <div
+                key={rev._id}
+                className="rounded-2xl border border-gold/25 bg-ivory/40 p-4 flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex gap-0.5 text-gold">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-4 h-4 ${
+                            n <= rev.rating ? 'fill-gold text-gold' : 'text-charcoal/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cream text-burgundy">
+                      {rev.source === 'WHATSAPP_POLL' ? 'WhatsApp Poll' : 'Web Page'}
+                    </span>
+                  </div>
+                  <p className="text-sm font-extrabold text-wine">
+                    {rev.customerName || 'Guest'} • #{rev.orderNumber}
+                  </p>
+                  {rev.tags?.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {rev.tags.map((t) => (
+                        <span
+                          key={t}
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-gold/25 text-charcoal"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {rev.comment && (
+                    <p className="text-xs text-charcoal/80 mt-2 leading-relaxed">
+                      &ldquo;{rev.comment}&rdquo;
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-cream">
+                  <span className="text-[11px] font-bold text-charcoal/60">
+                    {rev.isPublished ? 'Shown on Website' : 'Hidden from Website'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleReviewVisibility(rev)}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border border-gold/40 bg-white hover:bg-cream text-wine"
+                  >
+                    {rev.isPublished ? (
+                      <>
+                        <Eye className="w-3.5 h-3.5 text-emerald-700" /> Public
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5 text-charcoal/50" /> Hidden
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

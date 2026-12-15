@@ -268,6 +268,46 @@ async function generateInvoicePdf(order, settings) {
   });
 }
 
+async function generateSessionInvoicePdf(session, orders, settings) {
+  const validOrders = (orders || []).filter((o) => o.status !== 'Cancelled');
+  const mergedItems = [];
+  let subtotal = 0;
+  let discountAmount = 0;
+  let taxAmount = 0;
+  let grandTotal = 0;
+  let taxRate = 0;
+
+  validOrders.forEach((o) => {
+    subtotal += Number(o.subtotal || 0);
+    discountAmount += Number(o.discountAmount || 0);
+    taxAmount += Number(o.taxAmount || 0);
+    grandTotal += Number(o.grandTotal || 0);
+    if (o.taxRate) taxRate = o.taxRate;
+    (o.items || []).forEach((it) => mergedItems.push(it));
+  });
+
+  const primary = validOrders[0] || {};
+  const syntheticOrder = {
+    orderNumber: validOrders.map((o) => o.orderNumber).join(', ') || session.sessionCode,
+    orderType: 'DINE_IN',
+    tableNumber: session.tableNumber,
+    createdAt: session.closedAt || session.openedAt || new Date(),
+    status: 'Completed',
+    paymentMethod: primary.paymentMethod || 'CASH',
+    paymentStatus: session.paymentStatus || 'PAID',
+    customerInfo: primary.customerInfo || { name: `Table ${String(session.tableNumber || '').padStart(2, '0')} Guest` },
+    items: mergedItems,
+    subtotal,
+    discountAmount,
+    deliveryCharge: 0,
+    taxRate,
+    taxAmount,
+    grandTotal,
+  };
+
+  return generateInvoicePdf(syntheticOrder, settings);
+}
+
 async function generateAnalyticsReportPdf(reportData, settings) {
   const doc = new PDFDocument({ size: 'A4', margin: 40 });
   const chunks = [];
@@ -348,5 +388,6 @@ async function generateAnalyticsReportPdf(reportData, settings) {
 module.exports = {
   generateTableQrPdf,
   generateInvoicePdf,
+  generateSessionInvoicePdf,
   generateAnalyticsReportPdf,
 };

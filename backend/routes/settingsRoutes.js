@@ -5,6 +5,7 @@ const DiningSession = require('../models/DiningSession');
 const Payment = require('../models/Payment');
 const Customer = require('../models/Customer');
 const WhatsAppLog = require('../models/WhatsAppLog');
+const Review = require('../models/Review');
 const Table = require('../models/Table');
 const { requireAdminAuth, requireRoles } = require('../middleware/auth');
 
@@ -90,12 +91,13 @@ router.post('/fresh-start', requireAdminAuth, requireRoles('OWNER'), async (req,
     }
     const keepSingleTable = Boolean(req.body?.keepSingleTable);
 
-    const [ordersDel, sessionsDel, paymentsDel, customersDel, logsDel] = await Promise.all([
+    const [ordersDel, sessionsDel, paymentsDel, customersDel, logsDel, reviewsDel] = await Promise.all([
       Order.deleteMany({}),
       DiningSession.deleteMany({}),
       Payment.deleteMany({}),
       Customer.deleteMany({}),
       WhatsAppLog.deleteMany({}),
+      Review.deleteMany({}),
     ]);
 
     if (keepSingleTable) {
@@ -117,6 +119,7 @@ router.post('/fresh-start', requireAdminAuth, requireRoles('OWNER'), async (req,
         payments: paymentsDel.deletedCount,
         customers: customersDel.deletedCount,
         whatsappLogs: logsDel.deletedCount,
+        reviews: reviewsDel.deletedCount,
       },
       remainingTables,
     });

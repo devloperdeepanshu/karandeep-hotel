@@ -6,7 +6,7 @@ const whatsappLogSchema = new mongoose.Schema(
     phone: { type: String, required: true, trim: true },
     eventType: {
       type: String,
-      enum: ['ORDER_CONFIRMATION', 'ORDER_BILL', 'SESSION_BILL', 'MANUAL_TEST'],
+      enum: ['ORDER_CONFIRMATION', 'ORDER_BILL', 'SESSION_BILL', 'RATING_POLL', 'MANUAL_TEST'],
       required: true,
     },
     orderNumber: { type: String, trim: true, default: '' },

@@ -19,6 +19,7 @@ import LuxuryLoader from './components/common/LuxuryLoader';
 // Code-split rarely-needed and admin pages so the customer bundle stays small
 const CheckoutPage = lazy(() => import('./pages/customer/CheckoutPage'));
 const OrderTrackingPage = lazy(() => import('./pages/customer/OrderTrackingPage'));
+const RateOrderPage = lazy(() => import('./pages/customer/RateOrderPage'));
 const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
@@ -72,6 +73,7 @@ function App() {
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/track" element={<OrderTrackingPage />} />
                   <Route path="/track/:orderNumber" element={<OrderTrackingPage />} />
+                  <Route path="/rate/:orderNumber" element={<RateOrderPage />} />
                 </Route>
 
                 {/* Admin Routes */}

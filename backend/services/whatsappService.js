@@ -4,13 +4,26 @@ const pino = require('pino');
 const QRCode = require('qrcode');
 const WhatsAppLog = require('../models/WhatsAppLog');
 const RestaurantSettings = require('../models/RestaurantSettings');
+const Review = require('../models/Review');
+const { generateInvoicePdf, generateSessionInvoicePdf } = require('../utils/pdfGenerator');
 
 const AUTH_DIR = path.join(__dirname, '..', '.whatsapp-auth');
+const HERO_CARD_PATH = path.resolve(__dirname, '..', '..', 'frontend', 'public', 'images', 'hero-dining.jpg');
+
+const POLL_OPTIONS = [
+  '⭐⭐⭐⭐⭐ Loved it!',
+  '⭐⭐⭐⭐ Very Good',
+  '⭐⭐⭐ Good',
+  '⭐⭐ Could be better',
+];
 
 let sock = null;
 let ioRef = null;
 let reconnectTimer = null;
 let qrWaiters = [];
+
+// Keep recent poll messages in memory so customer WhatsApp taps save directly to MongoDB Review
+const sentPollMessages = new Map();
 
 const state = {
   status: 'DISCONNECTED', // DISCONNECTED | CONNECTING | QR_READY | CONNECTED
@@ -83,6 +96,14 @@ function toJid(phone) {
   return norm ? `${norm}@s.whatsapp.net` : '';
 }
 
+function getFrontendOrigin() {
+  const defaultOrigin =
+    process.env.NODE_ENV === 'production'
+      ? 'https://karandeep-hotel.onrender.com'
+      : 'http://localhost:3000';
+  return (process.env.FRONTEND_URL || defaultOrigin).replace(/\/$/, '');
+}
+
 function formatMoney(amount) {
   return `₹${Number(amount || 0).toFixed(2).replace(/\.00$/, '')}`;
 }
@@ -90,11 +111,7 @@ function formatMoney(amount) {
 function buildOrderConfirmationText(order, settings) {
   const brand = settings?.restaurantName || 'KARANDEEP';
   const tagline = settings?.tagline || 'An Experience Beyond Dining.';
-  const defaultOrigin =
-    process.env.NODE_ENV === 'production'
-      ? 'https://karandeep-hotel.onrender.com'
-      : 'http://localhost:3000';
-  const frontendUrl = (process.env.FRONTEND_URL || defaultOrigin).replace(/\/$/, '');
+  const frontendUrl = getFrontendOrigin();
   const guestName = order.customerInfo?.name || 'Guest';
   const modeLabel =
     order.orderType === 'DINE_IN'
@@ -112,7 +129,7 @@ function buildOrderConfirmationText(order, settings) {
     `✨ *Namaste from ${brand}!* ✨`,
     `_${tagline}_`,
     '',
-    `Thank you, *${guestName}*! Your order is confirmed and sent to our kitchen.`,
+    `Thank you, *${guestName}*! Your order is confirmed and being prepared fresh.`,
     '',
     `🧾 *Order ID:* ${order.orderNumber}`,
     `📍 *Mode:* ${modeLabel}`,
@@ -128,7 +145,7 @@ function buildOrderConfirmationText(order, settings) {
   }
   lines.push(`💰 *Total Payable:* ${formatMoney(order.grandTotal)}`);
   lines.push('');
-  lines.push(`🔗 *Live Order Tracking:*`);
+  lines.push(`🔗 *Live Kitchen Status:*`);
   lines.push(`${frontendUrl}/track/${order.orderNumber}`);
   lines.push('');
   lines.push(`📍 ${settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar'}`);
@@ -137,6 +154,7 @@ function buildOrderConfirmationText(order, settings) {
 
 function buildOrderBillText(order, settings) {
   const brand = settings?.restaurantName || 'KARANDEEP';
+  const frontendUrl = getFrontendOrigin();
   const guestName = order.customerInfo?.name || 'Guest';
   const modeLabel =
     order.orderType === 'DINE_IN'
@@ -170,24 +188,26 @@ function buildOrderBillText(order, settings) {
   lines.push(`✅ *Grand Total Paid:* ${formatMoney(order.grandTotal)}`);
   lines.push(`💳 Payment: ${order.paymentMethod} (${order.paymentStatus})`);
   lines.push('');
+  lines.push(`⭐ *Rate Your Meal (Animated 5-Star Card):*`);
+  lines.push(`${frontendUrl}/rate/${order.orderNumber}`);
+  lines.push('');
   lines.push(settings?.invoiceFooterNote || 'Thank you for dining with KaranDeep!');
   return lines.join('\n');
 }
 
 function buildSessionBillText(session, orders, settings) {
   const brand = settings?.restaurantName || 'KARANDEEP';
+  const frontendUrl = getFrontendOrigin();
   const tableLabel = `Table ${String(session.tableNumber || '').padStart(2, '0')}`;
   const validOrders = (orders || []).filter((o) => o.status !== 'Cancelled');
 
   const itemLines = [];
   let subtotalSum = 0;
-  let taxSum = 0;
   let discountSum = 0;
   let grandSum = 0;
 
   validOrders.forEach((o) => {
     subtotalSum += Number(o.subtotal || 0);
-    taxSum += Number(o.taxAmount || 0);
     discountSum += Number(o.discountAmount || 0);
     grandSum += Number(o.grandTotal || 0);
     (o.items || []).forEach((it) => {
@@ -197,6 +217,7 @@ function buildSessionBillText(session, orders, settings) {
   });
 
   const orderIds = validOrders.map((o) => o.orderNumber).join(', ');
+  const primaryOrderNum = validOrders[0]?.orderNumber || '';
   const lines = [
     `🧾 *FINAL TABLE BILL — ${brand}*`,
     `_${settings?.invoiceHeaderNote || 'Fine Pure-Veg Dining & Hospitality'}_`,
@@ -212,9 +233,80 @@ function buildSessionBillText(session, orders, settings) {
   if (discountSum > 0) lines.push(`Discount: -${formatMoney(discountSum)}`);
   lines.push(`✅ *Total Paid:* ${formatMoney(grandSum)}`);
   lines.push(`💳 Status: ${session.paymentStatus}`);
+  if (primaryOrderNum) {
+    lines.push('');
+    lines.push(`⭐ *Rate Your Experience:*`);
+    lines.push(`${frontendUrl}/rate/${primaryOrderNum}`);
+  }
   lines.push('');
   lines.push(settings?.invoiceFooterNote || 'Thank you for dining with KaranDeep!');
   return lines.join('\n');
+}
+
+function trackSentPoll(sentMsg, meta) {
+  const msgId = sentMsg?.key?.id;
+  if (!msgId) return;
+  sentPollMessages.set(msgId, {
+    ...meta,
+    message: sentMsg.message,
+  });
+  if (sentPollMessages.size > 400) {
+    const firstKey = sentPollMessages.keys().next().value;
+    sentPollMessages.delete(firstKey);
+  }
+}
+
+function starsFromPollOption(optionName = '') {
+  if (optionName.includes('⭐⭐⭐⭐⭐')) return 5;
+  if (optionName.includes('⭐⭐⭐⭐')) return 4;
+  if (optionName.includes('⭐⭐⭐')) return 3;
+  if (optionName.includes('⭐⭐')) return 2;
+  return 0;
+}
+
+async function handleIncomingPollUpdates(updates, baileys) {
+  if (!Array.isArray(updates) || !baileys?.getAggregateVotesInPollMessage) return;
+  for (const upd of updates) {
+    try {
+      const pollCreationId = upd?.key?.id;
+      const pollUpdate = upd?.update?.pollUpdates;
+      if (!pollCreationId || !pollUpdate) continue;
+      const tracked = sentPollMessages.get(pollCreationId);
+      if (!tracked) continue;
+
+      const votes = baileys.getAggregateVotesInPollMessage({
+        message: tracked.message,
+        pollUpdates: pollUpdate,
+      });
+      const selected = (votes || []).find((v) => Array.isArray(v.voters) && v.voters.length > 0);
+      if (!selected) continue;
+      const rating = starsFromPollOption(selected.name);
+      if (!rating) continue;
+
+      const review = await Review.findOneAndUpdate(
+        { orderNumber: tracked.orderNumber },
+        {
+          $set: {
+            order: tracked.orderId || null,
+            orderNumber: tracked.orderNumber,
+            sessionCode: tracked.sessionCode || '',
+            customerName: tracked.customerName || 'KaranDeep Guest',
+            customerPhone: tracked.customerPhone || '',
+            orderType: tracked.orderType || 'DINE_IN',
+            tableNumber: tracked.tableNumber ?? null,
+            rating,
+            tags: ['Rated via WhatsApp Poll'],
+            source: 'WHATSAPP_POLL',
+            isPublished: true,
+          },
+        },
+        { new: true, upsert: true }
+      );
+      if (ioRef) ioRef.to('admin').emit('review:new', review);
+    } catch (_e) {
+      // ignore poll decryption hiccups
+    }
+  }
 }
 
 async function connectWhatsApp({ forceReset = false } = {}) {
@@ -264,9 +356,17 @@ async function connectWhatsApp({ forceReset = false } = {}) {
       printQRInTerminal: false,
       syncFullHistory: false,
       connectTimeoutMs: 25000,
+      getMessage: async (key) => {
+        const tracked = sentPollMessages.get(key?.id);
+        return tracked?.message || undefined;
+      },
     });
 
     sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('messages.update', (updates) => {
+      handleIncomingPollUpdates(updates, baileys).catch(() => {});
+    });
 
     sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
@@ -379,19 +479,32 @@ async function autoRestoreIfLinked() {
   }
 }
 
-async function sendTextMessage(phone, text, meta = {}) {
+async function resolveTargetJid(phone) {
   const normDigits = normalizeWhatsAppDigits(phone);
   const fallbackJid = toJid(phone);
-  if (!fallbackJid) return null;
+  if (!fallbackJid) return { normDigits: '', targetJid: '' };
+  let targetJid = fallbackJid;
+  try {
+    const check = await sock.onWhatsApp(normDigits);
+    if (Array.isArray(check) && check[0]?.exists && check[0]?.jid) {
+      targetJid = check[0].jid;
+    }
+  } catch (_e) {}
+  return { normDigits, targetJid };
+}
 
-  const preview = text.slice(0, 180);
+async function dispatchWhatsAppPayload(phone, payloadBuilder, meta = {}) {
+  const normDigits = normalizeWhatsAppDigits(phone);
+  if (!normDigits) return null;
+
+  const preview = meta.preview || 'WhatsApp notification';
   if (state.status !== 'CONNECTED' || !sock) {
     await WhatsAppLog.create({
       phone: normDigits,
       eventType: meta.eventType || 'MANUAL_TEST',
       orderNumber: meta.orderNumber || '',
       sessionCode: meta.sessionCode || '',
-      messagePreview: preview,
+      messagePreview: preview.slice(0, 180),
       status: 'SKIPPED_NOT_CONNECTED',
       errorReason: 'Restaurant WhatsApp not linked yet (scan QR in Admin > WhatsApp Auto)',
     });
@@ -399,32 +512,29 @@ async function sendTextMessage(phone, text, meta = {}) {
   }
 
   try {
-    let targetJid = fallbackJid;
-    try {
-      const check = await sock.onWhatsApp(normDigits);
-      if (Array.isArray(check) && check[0]?.exists && check[0]?.jid) {
-        targetJid = check[0].jid;
-      }
-    } catch (_e) {}
-
-    await sock.sendMessage(targetJid, { text });
+    const { targetJid } = await resolveTargetJid(phone);
+    const payload = await payloadBuilder();
+    const sentMsg = await sock.sendMessage(targetJid, payload);
+    if (meta.pollMeta) {
+      trackSentPoll(sentMsg, meta.pollMeta);
+    }
     await WhatsAppLog.create({
       phone: normDigits,
       eventType: meta.eventType || 'MANUAL_TEST',
       orderNumber: meta.orderNumber || '',
       sessionCode: meta.sessionCode || '',
-      messagePreview: preview,
+      messagePreview: preview.slice(0, 180),
       status: 'SENT',
     });
     if (ioRef) ioRef.to('admin').emit('whatsapp:log-updated');
-    return { sent: true };
+    return { sent: true, messageId: sentMsg?.key?.id };
   } catch (err) {
     await WhatsAppLog.create({
       phone: normDigits,
       eventType: meta.eventType || 'MANUAL_TEST',
       orderNumber: meta.orderNumber || '',
       sessionCode: meta.sessionCode || '',
-      messagePreview: preview,
+      messagePreview: preview.slice(0, 180),
       status: 'FAILED',
       errorReason: err.message,
     });
@@ -433,16 +543,58 @@ async function sendTextMessage(phone, text, meta = {}) {
   }
 }
 
+async function sendTextMessage(phone, text, meta = {}) {
+  return dispatchWhatsAppPayload(phone, async () => ({ text }), {
+    ...meta,
+    preview: text,
+  });
+}
+
 async function sendOrderConfirmation(order) {
   const phone = order?.customerInfo?.phone;
   if (!phone || !toJid(phone)) return null;
   const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
   if (settings && settings.whatsappAutoOrderEnabled === false) return null;
-  const text = buildOrderConfirmationText(order, settings);
-  return sendTextMessage(phone, text, {
-    eventType: 'ORDER_CONFIRMATION',
-    orderNumber: order.orderNumber,
-  });
+
+  const caption = buildOrderConfirmationText(order, settings);
+  return dispatchWhatsAppPayload(
+    phone,
+    async () => {
+      if (fs.existsSync(HERO_CARD_PATH)) {
+        return {
+          image: fs.readFileSync(HERO_CARD_PATH),
+          caption,
+        };
+      }
+      return { text: caption };
+    },
+    {
+      eventType: 'ORDER_CONFIRMATION',
+      orderNumber: order.orderNumber,
+      preview: caption,
+    }
+  );
+}
+
+async function sendStarRatingPoll(phone, meta = {}) {
+  const pollName = '⭐ How was your meal at KaranDeep? (Tap to rate)';
+  return dispatchWhatsAppPayload(
+    phone,
+    async () => ({
+      poll: {
+        name: pollName,
+        values: POLL_OPTIONS,
+        selectableCount: 1,
+      },
+    }),
+    {
+      eventType: 'RATING_POLL',
+      orderNumber: meta.orderNumber || '',
+      sessionCode: meta.sessionCode || '',
+      preview: pollName,
+      pollMeta: meta,
+    }
+  );
 }
 
 async function sendOrderBill(order) {
@@ -450,31 +602,87 @@ async function sendOrderBill(order) {
   if (!phone || !toJid(phone)) return null;
   const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
   if (settings && settings.whatsappAutoBillEnabled === false) return null;
-  const text = buildOrderBillText(order, settings);
-  return sendTextMessage(phone, text, {
-    eventType: 'ORDER_BILL',
+
+  const caption = buildOrderBillText(order, settings);
+  const billRes = await dispatchWhatsAppPayload(
+    phone,
+    async () => {
+      const pdfBuffer = await generateInvoicePdf(order, settings);
+      return {
+        document: pdfBuffer,
+        mimetype: 'application/pdf',
+        fileName: `KaranDeep-Bill-${order.orderNumber}.pdf`,
+        caption,
+      };
+    },
+    {
+      eventType: 'ORDER_BILL',
+      orderNumber: order.orderNumber,
+      preview: `[PDF Bill] ${caption}`,
+    }
+  );
+
+  // Follow with native interactive WhatsApp Star Rating Poll
+  await sendStarRatingPoll(phone, {
+    orderId: order._id,
     orderNumber: order.orderNumber,
+    customerName: order.customerInfo?.name || 'Guest',
+    customerPhone: normalizeWhatsAppDigits(phone),
+    orderType: order.orderType,
+    tableNumber: order.tableNumber,
   });
+
+  return billRes;
 }
 
 async function sendSessionBill(session, orders) {
   const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
   if (settings && settings.whatsappAutoBillEnabled === false) return [];
+  const validOrders = (orders || []).filter((o) => o.status !== 'Cancelled');
   const phones = Array.from(
     new Set(
-      (orders || [])
+      validOrders
         .map((o) => normalizeWhatsAppDigits(o.customerInfo?.phone))
         .filter(Boolean)
     )
   );
   if (phones.length === 0) return [];
-  const text = buildSessionBillText(session, orders, settings);
+
+  const caption = buildSessionBillText(session, validOrders, settings);
+  const primaryOrder = validOrders[0] || {};
   const results = [];
+
   for (const ph of phones) {
-    const r = await sendTextMessage(ph, text, {
-      eventType: 'SESSION_BILL',
-      sessionCode: session.sessionCode,
-    });
+    const r = await dispatchWhatsAppPayload(
+      ph,
+      async () => {
+        const pdfBuffer = await generateSessionInvoicePdf(session, validOrders, settings);
+        return {
+          document: pdfBuffer,
+          mimetype: 'application/pdf',
+          fileName: `KaranDeep-Table-${String(session.tableNumber).padStart(2, '0')}-Bill.pdf`,
+          caption,
+        };
+      },
+      {
+        eventType: 'SESSION_BILL',
+        sessionCode: session.sessionCode,
+        preview: `[PDF Session Bill] ${caption}`,
+      }
+    );
+
+    if (primaryOrder.orderNumber) {
+      await sendStarRatingPoll(ph, {
+        orderId: primaryOrder._id,
+        orderNumber: primaryOrder.orderNumber,
+        sessionCode: session.sessionCode,
+        customerName: primaryOrder.customerInfo?.name || `Table ${session.tableNumber} Guest`,
+        customerPhone: ph,
+        orderType: 'DINE_IN',
+        tableNumber: session.tableNumber,
+      });
+    }
+
     results.push({ phone: ph, ...r });
   }
   return results;
@@ -491,6 +699,7 @@ module.exports = {
   sendOrderConfirmation,
   sendOrderBill,
   sendSessionBill,
+  sendStarRatingPoll,
   buildOrderConfirmationText,
   buildOrderBillText,
   normalizeWhatsAppDigits,
