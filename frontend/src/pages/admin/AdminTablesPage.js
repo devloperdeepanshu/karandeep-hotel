@@ -526,9 +526,9 @@ function AdminTablesPage() {
                 href={`/dine-in?tableToken=${encodeURIComponent(qrPreviewTable.qrToken)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-4 py-2.5 border border-burgundy text-burgundy text-xs uppercase tracking-wider font-semibold inline-flex items-center gap-1"
+                className="px-4 py-2.5 rounded-full border border-burgundy text-burgundy text-xs font-bold inline-flex items-center gap-1"
               >
-                <ExternalLink className="w-3.5 h-3.5" /> Test
+                <ExternalLink className="w-3.5 h-3.5" /> Open Link
               </a>
             </div>
           </div>

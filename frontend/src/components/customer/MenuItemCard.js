@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { Plus, Minus, Sparkles, Award } from 'lucide-react';
-import { useCart } from '../../context/CartContext';
+import { useCartActions } from '../../context/CartContext';
 import { formatINR } from '../../utils/format';
 import { getStaticDishImage } from '../../utils/menuImages';
 
-function MenuItemCard({ item }) {
-  const { items, addItem, updateQuantity } = useCart();
+function MenuItemCard({ item, qty = 0, variantQtys = '' }) {
+  const { addItem, updateQuantity } = useCartActions();
   const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
   const [selectedVariant, setSelectedVariant] = useState(
     hasVariants ? item.variants[0].label : ''
@@ -16,11 +16,17 @@ function MenuItemCard({ item }) {
     : item.price;
 
   const cartKey = `item:${item._id}:${hasVariants ? selectedVariant : ''}`;
-  const cartEntry = items.find((i) => i.key === cartKey);
+
+  let currentQty = qty;
+  if (hasVariants && variantQtys) {
+    const prefix = `${selectedVariant}:`;
+    const part = variantQtys.split('|').find((p) => p.startsWith(prefix));
+    currentQty = part ? Number(part.slice(prefix.length)) || 0 : 0;
+  }
 
   function buzz() {
     try {
-      if (navigator.vibrate) navigator.vibrate(12);
+      if (navigator.vibrate) navigator.vibrate(10);
     } catch (_e) {
       /* unsupported */
     }
@@ -43,13 +49,12 @@ function MenuItemCard({ item }) {
 
   return (
     <div
-      className={`bg-white rounded-2xl sm:rounded-3xl border overflow-hidden transition-[transform,box-shadow,border-color] duration-300 butter-ease flex flex-row sm:flex-col sm:justify-between ${
+      className={`bg-white rounded-2xl sm:rounded-3xl border overflow-hidden transition-[transform,box-shadow,border-color] duration-200 butter-ease flex flex-row sm:flex-col sm:justify-between ${
         item.isAvailable
-          ? 'border-gold/30 sm:hover:border-burgundy/40 sm:hover:shadow-card sm:hover:-translate-y-1'
+          ? 'border-gold/30 sm:hover:border-burgundy/40 sm:hover:shadow-card sm:hover:-translate-y-0.5'
           : 'border-charcoal/15 opacity-65'
       }`}
     >
-      {/* Photo: small square on mobile, wide banner on larger screens */}
       <div className="relative w-28 sm:w-full h-auto sm:h-40 shrink-0 overflow-hidden bg-cream">
         <img
           src={staticImgSrc}
@@ -133,21 +138,21 @@ function MenuItemCard({ item }) {
             <span className="text-xs px-3 py-1.5 rounded-full bg-cream text-charcoal/55 font-bold">
               Out of Stock
             </span>
-          ) : cartEntry ? (
+          ) : currentQty > 0 ? (
             <div className="flex items-center rounded-full bg-burgundy text-ivory shadow-sm overflow-hidden">
               <button
                 type="button"
-                onClick={() => updateQuantity(cartKey, cartEntry.quantity - 1)}
-                className="px-3.5 py-2 active:bg-wine hover:bg-wine transition-colors"
+                onClick={() => updateQuantity(cartKey, currentQty - 1)}
+                className="px-3.5 py-2 active:scale-95 active:bg-wine hover:bg-wine transition-colors"
                 aria-label="Decrease"
               >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="min-w-[1.5rem] text-center text-sm font-bold">{cartEntry.quantity}</span>
+              <span className="min-w-[1.5rem] text-center text-sm font-bold">{currentQty}</span>
               <button
                 type="button"
-                onClick={() => updateQuantity(cartKey, cartEntry.quantity + 1)}
-                className="px-3.5 py-2 active:bg-wine hover:bg-wine transition-colors"
+                onClick={() => updateQuantity(cartKey, currentQty + 1)}
+                className="px-3.5 py-2 active:scale-95 active:bg-wine hover:bg-wine transition-colors"
                 aria-label="Increase"
               >
                 <Plus className="w-4 h-4" />
@@ -157,9 +162,9 @@ function MenuItemCard({ item }) {
             <button
               type="button"
               onClick={handleAdd}
-              className="px-6 py-2 rounded-full border-2 border-burgundy text-burgundy active:bg-burgundy active:text-ivory hover:bg-burgundy hover:text-ivory text-sm font-extrabold transition-colors duration-200"
+              className="px-6 py-2 rounded-full border-2 border-burgundy text-burgundy active:scale-95 active:bg-burgundy active:text-ivory hover:bg-burgundy hover:text-ivory text-sm font-extrabold transition-all duration-150"
             >
-              ADD
+              + Add
             </button>
           )}
         </div>
@@ -168,4 +173,4 @@ function MenuItemCard({ item }) {
   );
 }
 
-export default MenuItemCard;
+export default memo(MenuItemCard);

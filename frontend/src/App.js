@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { MotionConfig, motion } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { SettingsProvider } from './context/SettingsContext';
 import { OrderingModeProvider } from './context/OrderingModeContext';
 import { CartProvider } from './context/CartContext';
@@ -38,19 +38,12 @@ function ScrollToTop() {
 }
 
 function CustomerShell({ onOpenCart }) {
-  const { pathname } = useLocation();
   return (
     <div className="min-h-screen flex flex-col bg-ivory">
       <Navbar onOpenCart={onOpenCart} />
-      <motion.main
-        key={pathname}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        className="flex-1"
-      >
+      <main className="flex-1">
         <Outlet />
-      </motion.main>
+      </main>
       <Footer />
     </div>
   );

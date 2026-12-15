@@ -64,24 +64,28 @@ function Footer() {
             </Link>
           </div>
           <div className="flex items-center gap-3 pt-1">
-            <a
-              href={settings.socialLinks?.facebook || 'https://facebook.com'}
-              target="_blank"
-              rel="noreferrer"
-              className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-wine transition-colors"
-              aria-label="Facebook"
-            >
-              <Facebook className="w-4 h-4" />
-            </a>
-            <a
-              href={settings.socialLinks?.instagram || 'https://instagram.com'}
-              target="_blank"
-              rel="noreferrer"
-              className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-wine transition-colors"
-              aria-label="Instagram"
-            >
-              <Instagram className="w-4 h-4" />
-            </a>
+            {settings.socialLinks?.facebook && settings.socialLinks.facebook !== 'https://facebook.com' && (
+              <a
+                href={settings.socialLinks.facebook}
+                target="_blank"
+                rel="noreferrer"
+                className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-wine transition-colors"
+                aria-label="Facebook"
+              >
+                <Facebook className="w-4 h-4" />
+              </a>
+            )}
+            {settings.socialLinks?.instagram && settings.socialLinks.instagram !== 'https://instagram.com' && (
+              <a
+                href={settings.socialLinks.instagram}
+                target="_blank"
+                rel="noreferrer"
+                className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-wine transition-colors"
+                aria-label="Instagram"
+              >
+                <Instagram className="w-4 h-4" />
+              </a>
+            )}
             <a
               href={settings.socialLinks?.whatsapp || 'https://wa.me/918929321444'}
               target="_blank"

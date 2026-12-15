@@ -358,33 +358,24 @@ async function seedDatabase() {
     console.log('[Seed] Created default RestaurantSettings');
   }
 
-  // 2. Default Admin & Default Staff
-  const adminEmail = (process.env.ADMIN_DEFAULT_EMAIL || 'admin@karandeep.in').toLowerCase();
-  const existingAdmin = await Admin.findOne({ email: adminEmail });
-  if (!existingAdmin) {
-    const passwordHash = await Admin.hashPassword(process.env.ADMIN_DEFAULT_PASSWORD || 'KaranDeep@2026');
-    await Admin.create({
-      name: 'KaranDeep Administrator',
-      email: adminEmail,
-      passwordHash,
-      role: 'OWNER',
-      isActive: true,
-    });
-    console.log(`[Seed] Created default Admin: ${adminEmail}`);
-  }
-
-  const staffEmail = 'staff@karandeep.in';
-  const existingStaff = await Admin.findOne({ email: staffEmail });
-  if (!existingStaff) {
-    const staffPassHash = await Admin.hashPassword('KaranDeep@Staff2026');
-    await Admin.create({
-      name: 'Kitchen & Order Staff',
-      email: staffEmail,
-      passwordHash: staffPassHash,
-      role: 'STAFF',
-      isActive: true,
-    });
-    console.log(`[Seed] Created default Staff account: ${staffEmail}`);
+  // 2. Primary Owner Admin (seeded only when no admin accounts exist yet)
+  const adminCount = await Admin.countDocuments();
+  if (adminCount === 0) {
+    const adminEmail = (process.env.ADMIN_DEFAULT_EMAIL || 'admin@karandeep.in').toLowerCase();
+    const defaultPass = process.env.ADMIN_DEFAULT_PASSWORD;
+    if (defaultPass) {
+      const passwordHash = await Admin.hashPassword(defaultPass);
+      await Admin.create({
+        name: 'KaranDeep Administrator',
+        email: adminEmail,
+        passwordHash,
+        role: 'OWNER',
+        isActive: true,
+      });
+      console.log(`[Seed] Created initial Owner account: ${adminEmail}`);
+    } else {
+      console.warn('[Seed] ADMIN_DEFAULT_PASSWORD not set; skipping initial Owner creation');
+    }
   }
 
   // 3. Categories & Menu Items (seed only if empty; also upgrade legacy Soups-first order once)

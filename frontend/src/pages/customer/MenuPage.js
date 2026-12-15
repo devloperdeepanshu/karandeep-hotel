@@ -44,7 +44,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyPopular, setOnlyPopular] = useState(false);
 
-  const { totalQuantity, subtotal, addItem } = useCart();
+  const { qtyByKey, totalQuantity, subtotal, addItem } = useCart();
   const { mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
 
@@ -300,7 +300,10 @@ function MenuPage({ onOpenCart, embedded = false }) {
           </div>
         ) : (
           groupedByCategory.map(({ category, items: catItems }) => (
-            <section key={category._id}>
+            <section
+              key={category._id}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 420px' }}
+            >
               <div className="flex items-baseline justify-between border-b border-gold/25 pb-2.5 mb-5">
                 <div>
                   <h2 className="font-serif text-2xl sm:text-3xl text-wine font-bold">
@@ -316,9 +319,22 @@ function MenuPage({ onOpenCart, embedded = false }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
-                {catItems.map((item) => (
-                  <MenuItemCard key={item._id} item={item} />
-                ))}
+                {catItems.map((item) => {
+                  const hasVars = Array.isArray(item.variants) && item.variants.length > 0;
+                  const variantQtys = hasVars
+                    ? item.variants
+                        .map((v) => `${v.label}:${qtyByKey[`item:${item._id}:${v.label}`] || 0}`)
+                        .join('|')
+                    : '';
+                  return (
+                    <MenuItemCard
+                      key={item._id}
+                      item={item}
+                      qty={hasVars ? 0 : (qtyByKey[`item:${item._id}:`] || 0)}
+                      variantQtys={variantQtys}
+                    />
+                  );
+                })}
               </div>
             </section>
           ))

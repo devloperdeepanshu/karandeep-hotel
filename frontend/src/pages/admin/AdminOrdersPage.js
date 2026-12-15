@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   Search,
   Printer,
@@ -226,13 +225,9 @@ function AdminOrdersPage() {
           {filteredOrders.map((order) => {
             const actions = getNextActions(order);
             return (
-              <motion.div
+              <div
                 key={order._id}
-                layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className={`bg-white rounded-3xl border-2 p-5 shadow-sm flex flex-col justify-between ${
+                className={`bg-white rounded-3xl border-2 p-5 shadow-sm flex flex-col justify-between transition-colors duration-150 ${
                   order.status === 'New Order' ? 'border-burgundy' : 'border-gold/35'
                 }`}
               >
@@ -401,7 +396,7 @@ function AdminOrdersPage() {
                     </button>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>

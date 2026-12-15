@@ -6,7 +6,8 @@ let embeddedServer = null;
 
 async function connectDB() {
   const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/karandeep_restaurant';
-  const allowEmbedded = process.env.ALLOW_EMBEDDED_MONGO !== 'false';
+  const allowEmbedded =
+    process.env.NODE_ENV !== 'production' && process.env.ALLOW_EMBEDDED_MONGO === 'true';
 
   try {
     await mongoose.connect(mongoUri, {

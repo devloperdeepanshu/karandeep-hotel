@@ -4,7 +4,6 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     font-family: 'Nunito', 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #F8F4EC;
     color: #24201F;
@@ -82,9 +81,9 @@
   100% { opacity: 0; transform: translateY(-26px) scaleX(1.6); }
 }
 
-.kd-arch-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kd-draw 1.6s cubic-bezier(.22,1,.36,1) forwards; }
-.kd-arch-line-2 { animation-delay: .35s; }
-.kd-rise { opacity: 0; animation: kd-rise .7s cubic-bezier(.22,1,.36,1) forwards; }
+.kd-arch-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kd-draw 0.85s cubic-bezier(.22,1,.36,1) forwards; }
+.kd-arch-line-2 { animation-delay: .15s; }
+.kd-rise { opacity: 0; animation: kd-rise .4s cubic-bezier(.22,1,.36,1) forwards; }
 .kd-pop { animation: kd-pop .32s ease-out; }
 .kd-steam { position: absolute; bottom: 0; width: 6px; height: 18px; border-radius: 9999px; background: linear-gradient(to top, rgba(248,244,236,.0), rgba(248,244,236,.85)); opacity: 0; animation: kd-steam 2.2s ease-in infinite; }
 

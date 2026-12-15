@@ -25,7 +25,7 @@ function HomePage() {
   const [popularItems, setPopularItems] = useState([]);
   const [specialItems, setSpecialItems] = useState([]);
   const [offers, setOffers] = useState([]);
-  const { addItem } = useCart();
+  const { qtyByKey, addItem } = useCart();
   const { switchToHomeDelivery, mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -63,24 +63,24 @@ function HomePage() {
     });
   }
 
-  const testimonials = [
+  const hospitalityPillars = [
     {
-      name: 'Rajeshwar Mehta',
-      location: 'Sector 15, Hisar',
-      quote:
-        'KaranDeep brings genuine 5-star warmth to Defence Colony. Their Dal Makhani, Paneer Malai Tikka, and Special Thali are unmatched in Hisar.',
+      title: 'Freshly Cooked to Order',
+      subtitle: '100% Pure-Veg Kitchen',
+      detail:
+        'Every curry, tandoori roti, dosa, and sizzler is prepared fresh when your order reaches our kitchen — never pre-heated.',
     },
     {
-      name: 'Ananya Jindal',
-      location: 'Model Town, Hisar',
-      quote:
-        'Scanning the table QR and getting my Order ID and final bill straight on WhatsApp felt so effortless and modern!',
+      title: 'Royal Thalis & Tandoor Craft',
+      subtitle: 'Authentic North Indian Heritage',
+      detail:
+        'From slow-simmered Dal Makhani and Shahi Paneer to crisp stuffed kulchas and seasonal Sarson Ka Saag with Makki Ki Roti.',
     },
     {
-      name: 'Vikramaditya Bansal',
-      location: 'Defence Colony, Hisar',
-      quote:
-        'Our family’s favourite for weekend dinners and home delivery. Always fresh, generous portions, and super quick delivery.',
+      title: 'Instant Table QR & WhatsApp Bills',
+      subtitle: 'Effortless Dining & Delivery',
+      detail:
+        'Scan your table QR to order right from your seat, track live kitchen status, and receive your Order ID & final bill on WhatsApp.',
     },
   ];
 
@@ -97,9 +97,9 @@ function HomePage() {
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 w-full">
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.25 }}
             className="max-w-2xl"
           >
             <div className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-burgundy/70 px-4 py-1.5 mb-5">
@@ -249,9 +249,22 @@ function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {popularItems.map((item) => (
-              <MenuItemCard key={item._id} item={item} />
-            ))}
+            {popularItems.map((item) => {
+              const hasVars = Array.isArray(item.variants) && item.variants.length > 0;
+              const variantQtys = hasVars
+                ? item.variants
+                    .map((v) => `${v.label}:${qtyByKey[`item:${item._id}:${v.label}`] || 0}`)
+                    .join('|')
+                : '';
+              return (
+                <MenuItemCard
+                  key={item._id}
+                  item={item}
+                  qty={hasVars ? 0 : (qtyByKey[`item:${item._id}:`] || 0)}
+                  variantQtys={variantQtys}
+                />
+              );
+            })}
           </div>
         </section>
       )}
@@ -357,31 +370,27 @@ function HomePage() {
         </div>
       </section>
 
-      {/* 6. TESTIMONIALS */}
+      {/* 6. THE KARANDEEP STANDARD */}
       <section className="py-14 bg-cream/70 border-y border-gold/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-xl mx-auto mb-10">
             <span className="inline-block px-4 py-1 rounded-full bg-white text-burgundy text-xs font-extrabold mb-2">
-              Guest Love
+              Our Promise
             </span>
-            <h2 className="font-serif text-4xl text-wine font-bold">Words From Our Patrons</h2>
+            <h2 className="font-serif text-4xl text-wine font-bold">The KaranDeep Standard</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t) => (
-              <div key={t.name} className="bg-white rounded-3xl border border-gold/30 p-6 shadow-card">
+            {hospitalityPillars.map((pillar) => (
+              <div key={pillar.title} className="bg-white rounded-3xl border border-gold/30 p-6 shadow-card">
                 <div className="flex gap-1 text-gold mb-3">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star key={s} className="w-4 h-4 fill-gold" />
-                  ))}
+                  <Star className="w-4 h-4 fill-gold" />
+                  <Star className="w-4 h-4 fill-gold" />
+                  <Star className="w-4 h-4 fill-gold" />
                 </div>
-                <p className="text-sm text-charcoal/85 leading-relaxed mb-5">
-                  &ldquo;{t.quote}&rdquo;
-                </p>
-                <div className="border-t border-cream pt-3">
-                  <p className="font-bold text-wine">{t.name}</p>
-                  <p className="text-xs text-charcoal/60">{t.location}</p>
-                </div>
+                <h3 className="font-serif text-xl font-bold text-wine mb-1">{pillar.title}</h3>
+                <p className="text-xs font-bold text-burgundy mb-3">{pillar.subtitle}</p>
+                <p className="text-sm text-charcoal/80 leading-relaxed">{pillar.detail}</p>
               </div>
             ))}
           </div>

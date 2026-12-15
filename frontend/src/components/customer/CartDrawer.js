@@ -118,11 +118,10 @@ function CartDrawer({ isOpen, onClose }) {
                   {items.map((item) => (
                     <motion.div
                       key={item.key}
-                      layout
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, x: 30 }}
-                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      exit={{ opacity: 0, x: 24 }}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                       className="bg-white rounded-2xl border border-gold/25 p-4 shadow-sm space-y-2.5"
                     >
                     <div className="flex items-start justify-between gap-3">

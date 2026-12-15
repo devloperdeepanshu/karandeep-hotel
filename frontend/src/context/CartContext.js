@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useOrderingMode } from './OrderingModeContext';
 
 const CartContext = createContext(null);
+const CartActionsContext = createContext(null);
 
 function makeCartKey(item) {
   const baseId = item.menuItemId || item.offerId;
@@ -79,29 +80,46 @@ export function CartProvider({ children }) {
     localStorage.removeItem(storageKey);
   }, [storageKey]);
 
-  const totalQuantity = items.reduce((sum, i) => sum + i.quantity, 0);
-  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const actions = useMemo(
+    () => ({ addItem, updateQuantity, updateInstructions, removeItem, clearCart }),
+    [addItem, updateQuantity, updateInstructions, removeItem, clearCart]
+  );
+
+  const qtyByKey = useMemo(() => {
+    const map = Object.create(null);
+    for (let i = 0; i < items.length; i += 1) {
+      map[items[i].key] = items[i].quantity;
+    }
+    return map;
+  }, [items]);
+
+  const totalQuantity = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
+  const subtotal = useMemo(() => items.reduce((sum, i) => sum + i.price * i.quantity, 0), [items]);
+
+  const value = useMemo(
+    () => ({
+      items,
+      qtyByKey,
+      totalQuantity,
+      subtotal,
+      ...actions,
+    }),
+    [items, qtyByKey, totalQuantity, subtotal, actions]
+  );
 
   return (
-    <CartContext.Provider
-      value={{
-        items,
-        totalQuantity,
-        subtotal,
-        addItem,
-        updateQuantity,
-        updateInstructions,
-        removeItem,
-        clearCart,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
+    <CartActionsContext.Provider value={actions}>
+      <CartContext.Provider value={value}>{children}</CartContext.Provider>
+    </CartActionsContext.Provider>
   );
 }
 
 export function useCart() {
   return useContext(CartContext);
+}
+
+export function useCartActions() {
+  return useContext(CartActionsContext);
 }
 
 export default CartContext;
