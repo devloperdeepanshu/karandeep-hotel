@@ -13,9 +13,10 @@ function Navbar({ onOpenCart }) {
   const { settings } = useSettings();
   const location = useLocation();
 
+  const isDineIn = mode === 'DINE_IN' && Boolean(tableInfo);
   const navLinks = [
     { to: '/', label: 'Home' },
-    { to: '/menu', label: 'Menu' },
+    { to: isDineIn ? '/dine-in' : '/menu', label: 'Menu' },
     { to: '/track', label: 'Track Order' },
   ];
 
@@ -67,7 +68,7 @@ function Navbar({ onOpenCart }) {
 
         <nav className="hidden md:flex items-center gap-7">
           {navLinks.map((link) => {
-            const active = location.pathname === link.to;
+            const active = location.pathname === link.to || (isDineIn && link.label === 'Menu' && location.pathname === '/menu');
             return (
               <Link
                 key={link.to}
@@ -137,11 +138,11 @@ function Navbar({ onOpenCart }) {
             </Link>
           ))}
           <Link
-            to="/menu"
+            to={isDineIn ? '/dine-in' : '/menu'}
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm text-gold font-bold bg-burgundy/40"
           >
-            <Search className="w-4 h-4" /> Browse Full Menu
+            <Search className="w-4 h-4" /> {isDineIn ? 'Back to Table Menu' : 'Browse Full Menu'}
           </Link>
         </div>
       )}

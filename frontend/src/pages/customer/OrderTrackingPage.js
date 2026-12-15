@@ -113,9 +113,10 @@ function OrderTrackingPage() {
     : '';
 
   return (
-    <div className="bg-ivory min-h-screen py-10 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-8">
-        {/* Search Box */}
+    <div className="bg-ivory min-h-screen py-5 sm:py-10 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
+        {/* Search Box (hidden while viewing an order) */}
+        {!(order && !loading) && (
         <div className="bg-white rounded-3xl border border-gold/35 p-6 shadow-card">
           <h1 className="font-serif text-3xl text-wine font-bold mb-1.5">Track Your KaranDeep Order</h1>
           <p className="text-sm text-charcoal/70 mb-4">
@@ -129,7 +130,7 @@ function OrderTrackingPage() {
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
                 placeholder="Enter Order ID (e.g., KD-...)"
-                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-ivory/70 border border-gold/40 text-sm uppercase focus:outline-none focus:border-burgundy"
+                className="w-full pl-11 pr-4 py-3 rounded-full bg-ivory/70 border border-gold/40 text-base sm:text-sm uppercase focus:outline-none focus:border-burgundy"
               />
             </div>
             <button
@@ -155,6 +156,7 @@ function OrderTrackingPage() {
             </div>
           )}
         </div>
+        )}
 
         {loading && <LuxuryLoader label="Fetching live order status..." />}
 
@@ -166,6 +168,27 @@ function OrderTrackingPage() {
 
         {order && !loading && (
           <div className="space-y-6">
+            {order.status !== 'Cancelled' && order.status !== 'Completed' && (
+              <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl px-4 py-3 flex items-start gap-3">
+                <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-extrabold">Order mil gaya! Kitchen ko bhej diya gaya hai.</p>
+                  <p className="text-xs mt-0.5">
+                    Is page ko khula rakhein — status apne aap update hota rahega. Order ID: <strong>{order.orderNumber}</strong>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {order.orderType === 'DINE_IN' && order.status !== 'Cancelled' && (
+              <Link
+                to="/dine-in"
+                className="block w-full text-center py-3.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-sm font-extrabold shadow"
+              >
+                + Aur dishes order karein
+              </Link>
+            )}
+
             {/* Live Status Card */}
             <div className="bg-wine text-ivory rounded-3xl border border-gold/45 p-6 sm:p-8 shadow-luxury">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gold/25 pb-5">

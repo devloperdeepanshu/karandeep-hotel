@@ -95,26 +95,28 @@ function DineInPage({ onOpenCart }) {
 
   return (
     <div className="bg-ivory">
-      <section className="bg-gradient-to-br from-wine via-burgundy to-wine text-ivory border-b-2 border-gold px-4 sm:px-6 py-8">
+      <section className="bg-gradient-to-br from-wine via-burgundy to-wine text-ivory border-b-2 border-gold px-4 sm:px-6 py-5 sm:py-8">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold/20 border border-gold/50 text-gold text-xs font-bold mb-3">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Table Verified Automatically
               </div>
-              <h1 className="font-serif text-3xl sm:text-5xl text-ivory font-bold">
+              <h1 className="font-serif text-2xl sm:text-5xl text-ivory font-bold">
                 Welcome to KaranDeep
               </h1>
-              <p className="font-serif text-2xl sm:text-3xl text-gold mt-1">
+              <p className="font-serif text-xl sm:text-3xl text-gold mt-0.5">
                 You are dining at Table {padded}
               </p>
-              <p className="text-xs sm:text-sm text-ivory/85 mt-2">
-                Add as many rounds as you like — share your WhatsApp number at checkout to get your Order ID &amp; final bill automatically!
-              </p>
+              <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-ivory/90 font-semibold">
+                <li className="px-2.5 py-1 rounded-full bg-white/10">1. Dishes chunein</li>
+                <li className="px-2.5 py-1 rounded-full bg-white/10">2. View Order dabayein</li>
+                <li className="px-2.5 py-1 rounded-full bg-white/10">3. Place Order ✓</li>
+              </ol>
             </div>
 
             {activeSession && (
-              <div className="bg-wine/85 rounded-3xl border border-gold/50 p-5 min-w-[260px]">
+              <div className="bg-wine/85 rounded-3xl border border-gold/50 p-4 sm:p-5 sm:min-w-[260px]">
                 <div className="flex items-center justify-between text-xs font-bold text-gold mb-1">
                   <span>Active Table Session</span>
                   <span>{activeSession.status}</span>
@@ -177,7 +179,7 @@ function DineInPage({ onOpenCart }) {
         </div>
       </section>
 
-      <MenuPage onOpenCart={onOpenCart} />
+      <MenuPage onOpenCart={onOpenCart} embedded />
     </div>
   );
 }

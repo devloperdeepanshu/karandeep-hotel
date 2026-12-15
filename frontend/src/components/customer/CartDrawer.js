@@ -146,16 +146,16 @@ function CartDrawer({ isOpen, onClose }) {
                           <button
                             type="button"
                             onClick={() => updateQuantity(item.key, item.quantity - 1)}
-                            className="p-1.5 px-2.5 hover:bg-cream text-wine"
+                            className="p-2.5 hover:bg-cream active:bg-cream text-wine"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="px-1.5 text-xs font-bold">{item.quantity}</span>
+                          <span className="min-w-[1.5rem] text-center text-sm font-bold">{item.quantity}</span>
                           <button
                             type="button"
                             onClick={() => updateQuantity(item.key, item.quantity + 1)}
-                            className="p-1.5 px-2.5 hover:bg-cream text-wine"
+                            className="p-2.5 hover:bg-cream active:bg-cream text-wine"
                             aria-label="Increase quantity"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -164,7 +164,7 @@ function CartDrawer({ isOpen, onClose }) {
                         <button
                           type="button"
                           onClick={() => removeItem(item.key)}
-                          className="p-1.5 rounded-full text-charcoal/45 hover:text-red-700 hover:bg-red-50"
+                          className="p-2 rounded-full text-charcoal/45 hover:text-red-700 hover:bg-red-50"
                           aria-label="Remove item"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -177,7 +177,7 @@ function CartDrawer({ isOpen, onClose }) {
                       value={item.cookingInstructions || ''}
                       onChange={(e) => updateInstructions(item.key, e.target.value)}
                       placeholder="Cooking note (e.g., less spicy, extra butter)"
-                      className="w-full text-xs px-3 py-2 rounded-xl bg-ivory/80 border border-gold/25 focus:outline-none focus:border-burgundy"
+                      className="w-full text-base sm:text-xs px-3 py-2.5 rounded-xl bg-ivory/80 border border-gold/25 focus:outline-none focus:border-burgundy"
                     />
                     </motion.div>
                   ))}
@@ -222,9 +222,9 @@ function CartDrawer({ isOpen, onClose }) {
                     <button
                       type="button"
                       onClick={handleCheckout}
-                      className="flex-1 py-3 px-4 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold flex items-center justify-center gap-2 transition-colors shadow"
+                      className="flex-1 py-3.5 px-4 rounded-full bg-burgundy text-ivory hover:bg-wine text-sm font-extrabold flex items-center justify-center gap-2 transition-colors shadow"
                     >
-                      <span>Proceed to Checkout</span>
+                      <span>{mode === 'DINE_IN' ? 'Place Order' : 'Proceed to Checkout'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>

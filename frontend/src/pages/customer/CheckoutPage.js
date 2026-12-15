@@ -132,17 +132,17 @@ function CheckoutPage() {
   }
 
   return (
-    <div className="bg-ivory min-h-screen py-10 px-4 sm:px-6">
+    <div className="bg-ivory min-h-screen py-5 sm:py-10 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto">
         <Link
-          to="/menu"
-          className="inline-flex items-center gap-2 text-xs text-burgundy font-extrabold mb-6 hover:text-wine"
+          to={isDineIn ? '/dine-in' : '/menu'}
+          className="inline-flex items-center gap-2 text-sm text-burgundy font-extrabold mb-4 hover:text-wine py-1"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Menu
+          <ArrowLeft className="w-4 h-4" /> {isDineIn ? 'Add more dishes' : 'Back to Menu'}
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-6">
+          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-5 order-2 lg:order-1">
             <div className="bg-wine text-ivory rounded-3xl border border-gold/40 p-5 flex items-center justify-between shadow-sm">
               {isDineIn ? (
                 <div className="flex items-center gap-3">
@@ -172,9 +172,9 @@ function CheckoutPage() {
               </div>
             )}
 
-            <div className="bg-white rounded-3xl border border-gold/30 p-6 space-y-4 shadow-sm">
-              <h2 className="font-serif text-2xl text-wine font-bold border-b border-cream pb-2.5">
-                {isDineIn ? 'Guest & WhatsApp Details' : 'Delivery & WhatsApp Details'}
+            <div className="bg-white rounded-3xl border border-gold/30 p-5 sm:p-6 space-y-4 shadow-sm">
+              <h2 className="font-serif text-xl sm:text-2xl text-wine font-bold border-b border-cream pb-2.5">
+                {isDineIn ? 'Your Details (optional)' : 'Delivery & WhatsApp Details'}
               </h2>
 
               {/* WhatsApp Highlight Banner */}
@@ -192,11 +192,12 @@ function CheckoutPage() {
                   </label>
                   <input
                     type="text"
+                    autoComplete="name"
                     required={!isDineIn}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={isDineIn ? 'Your name (optional)' : 'Your full name'}
-                    className="w-full px-4 py-2.5 rounded-xl bg-ivory/70 border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                    placeholder={isDineIn ? 'Aapka naam (optional)' : 'Your full name'}
+                    className="w-full px-4 py-3 rounded-xl bg-ivory/70 border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
                   />
                 </div>
                 <div>
@@ -205,11 +206,14 @@ function CheckoutPage() {
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    maxLength={13}
                     required={!isDineIn}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="10-digit WhatsApp number"
-                    className="w-full px-4 py-2.5 rounded-xl bg-ivory/70 border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                    placeholder={isDineIn ? 'WhatsApp number (optional)' : '10-digit WhatsApp number'}
+                    className="w-full px-4 py-3 rounded-xl bg-ivory/70 border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
                   />
                 </div>
               </div>
@@ -226,7 +230,7 @@ function CheckoutPage() {
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="House / Flat No., Street, Sector / Colony, Hisar"
-                      className="w-full px-4 py-2.5 rounded-xl bg-ivory/70 border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                      className="w-full px-4 py-3 rounded-xl bg-ivory/70 border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -239,7 +243,7 @@ function CheckoutPage() {
                         value={landmark}
                         onChange={(e) => setLandmark(e.target.value)}
                         placeholder="Near park, temple, gate..."
-                        className="w-full px-4 py-2.5 rounded-xl bg-ivory/70 border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                        className="w-full px-4 py-3 rounded-xl bg-ivory/70 border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
                       />
                     </div>
                     <div>
@@ -251,7 +255,7 @@ function CheckoutPage() {
                         value={deliveryInstructions}
                         onChange={(e) => setDeliveryInstructions(e.target.value)}
                         placeholder="Ring bell / call on arrival"
-                        className="w-full px-4 py-2.5 rounded-xl bg-ivory/70 border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                        className="w-full px-4 py-3 rounded-xl bg-ivory/70 border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
                       />
                     </div>
                   </div>
@@ -267,12 +271,12 @@ function CheckoutPage() {
                   value={specialInstructions}
                   onChange={(e) => setSpecialInstructions(e.target.value)}
                   placeholder="Any dietary preference, spice level, or serving note..."
-                  className="w-full px-4 py-2.5 rounded-xl bg-ivory/70 border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                  className="w-full px-4 py-3 rounded-xl bg-ivory/70 border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
                 />
               </div>
             </div>
 
-            <div className="bg-white rounded-3xl border border-gold/30 p-6 space-y-4 shadow-sm">
+            <div className="bg-white rounded-3xl border border-gold/30 p-5 sm:p-6 space-y-4 shadow-sm">
               <h2 className="font-serif text-2xl text-wine font-bold border-b border-cream pb-2.5">
                 Payment Preference
               </h2>
@@ -367,24 +371,24 @@ function CheckoutPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-4 rounded-full bg-burgundy text-ivory hover:bg-wine disabled:opacity-60 text-sm font-extrabold flex items-center justify-center gap-2 shadow-luxury transition-colors"
+              className="w-full sticky bottom-3 z-20 py-4 rounded-full bg-burgundy text-ivory hover:bg-wine disabled:opacity-60 text-base font-extrabold flex items-center justify-center gap-2 shadow-luxury transition-colors"
             >
               <CheckCircle2 className="w-5 h-5 text-gold" />
               <span>
                 {submitting
-                  ? 'Confirming Order with Kitchen...'
-                  : `Place ${isDineIn ? 'Table' : 'Delivery'} Order • ${formatINR(grandTotal)}`}
+                  ? 'Order bhej rahe hain...'
+                  : `Place Order • ${formatINR(grandTotal)}`}
               </span>
             </button>
           </form>
 
-          <div className="lg:col-span-5">
-            <div className="bg-white rounded-3xl border border-gold/35 p-6 sticky top-24 shadow-card space-y-5">
+          <div className="lg:col-span-5 order-1 lg:order-2">
+            <div className="bg-white rounded-3xl border border-gold/35 p-5 sm:p-6 lg:sticky lg:top-24 shadow-card space-y-4">
               <h2 className="font-serif text-2xl text-wine font-bold border-b border-cream pb-3">
                 Order Summary
               </h2>
 
-              <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+              <div className="space-y-3 max-h-64 lg:max-h-80 overflow-y-auto pr-1">
                 {items.map((item) => (
                   <div key={item.key} className="flex justify-between gap-3 text-sm border-b border-cream pb-2.5">
                     <div>

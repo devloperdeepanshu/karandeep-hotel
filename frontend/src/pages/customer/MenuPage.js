@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
@@ -19,7 +18,7 @@ import MenuItemCard from '../../components/customer/MenuItemCard';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, padTableNumber } from '../../utils/format';
 
-function MenuPage({ onOpenCart }) {
+function MenuPage({ onOpenCart, embedded = false }) {
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [offers, setOffers] = useState([]);
@@ -90,8 +89,9 @@ function MenuPage({ onOpenCart }) {
   }
 
   return (
-    <div className="bg-ivory min-h-screen pb-24">
-      {/* Friendly Rounded Header Banner */}
+    <div className={`bg-ivory pb-28 ${embedded ? '' : 'min-h-screen'}`}>
+      {/* Friendly Rounded Header Banner (hidden when shown inside the Dine-In page) */}
+      {!embedded && (
       <section className="bg-wine text-ivory py-10 px-4 sm:px-6 rounded-b-3xl shadow-md">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
@@ -131,6 +131,7 @@ function MenuPage({ onOpenCart }) {
           </div>
         </div>
       </section>
+      )}
 
       {/* Special Offers Strip */}
       {offers.length > 0 && (
@@ -186,7 +187,7 @@ function MenuPage({ onOpenCart }) {
       )}
 
       {/* Sticky Search & Category Pills */}
-      <div className="sticky top-16 z-30 bg-ivory border-b border-gold/20 shadow-sm">
+      <div className="sticky top-[92px] z-30 bg-ivory border-b border-gold/20 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-3">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
@@ -195,8 +196,8 @@ function MenuPage({ onOpenCart }) {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search dishes (e.g., Shahi Paneer, Dal Makhani, Dosa, Naan...)"
-                className="w-full pl-11 pr-10 py-2.5 rounded-full bg-white border border-gold/40 text-sm focus:outline-none focus:border-burgundy"
+                placeholder="Search dishes…"
+                className="w-full pl-11 pr-10 py-3 rounded-full bg-white border border-gold/40 text-base sm:text-sm focus:outline-none focus:border-burgundy"
               />
               {searchTerm && (
                 <button
@@ -219,7 +220,7 @@ function MenuPage({ onOpenCart }) {
                   : 'bg-white text-wine border-gold/40 hover:border-burgundy'
               }`}
             >
-              ★ Popular &amp; Recommended
+              ★ Popular
             </button>
           </div>
 
@@ -230,7 +231,7 @@ function MenuPage({ onOpenCart }) {
                 setSelectedCategory('ALL');
                 e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
               }}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors duration-200 ${
+              className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border transition-colors duration-200 ${
                 selectedCategory === 'ALL'
                   ? 'bg-wine text-gold border-wine shadow-sm'
                   : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
@@ -246,7 +247,7 @@ function MenuPage({ onOpenCart }) {
                   setSelectedCategory(cat._id);
                   e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors duration-200 ${
+                className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border transition-colors duration-200 ${
                   selectedCategory === cat._id
                     ? 'bg-wine text-gold border-wine shadow-sm'
                     : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
@@ -260,7 +261,7 @@ function MenuPage({ onOpenCart }) {
       </div>
 
       {/* Menu Grid */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8 sm:space-y-12">
         {groupedByCategory.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-3xl border border-gold/30 p-8">
             <h3 className="font-serif text-3xl text-wine mb-2">No dishes matched your filter</h3>
@@ -284,7 +285,7 @@ function MenuPage({ onOpenCart }) {
             <section key={category._id}>
               <div className="flex items-baseline justify-between border-b border-gold/25 pb-2.5 mb-5">
                 <div>
-                  <h2 className="font-serif text-3xl text-wine font-bold">{category.name}</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl text-wine font-bold">{category.name}</h2>
                   {category.description && (
                     <p className="text-xs text-charcoal/65 mt-0.5">{category.description}</p>
                   )}
@@ -294,7 +295,7 @@ function MenuPage({ onOpenCart }) {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
                 {catItems.map((item) => (
                   <MenuItemCard key={item._id} item={item} />
                 ))}
@@ -314,37 +315,28 @@ function MenuPage({ onOpenCart }) {
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
             className="fixed bottom-4 inset-x-4 z-40 max-w-2xl mx-auto"
           >
-            <div className="bg-wine text-ivory rounded-full border border-gold/60 px-5 py-3 shadow-2xl flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-gold text-wine flex items-center justify-center font-extrabold text-sm">
-                {totalQuantity}
-              </div>
-              <div>
-                <p className="text-xs text-gold font-bold">
-                  {mode === 'DINE_IN' && tableInfo
-                    ? `Table ${padTableNumber(tableInfo.tableNumber)}`
-                    : 'Home Delivery'}
-                </p>
-                <p className="text-sm font-extrabold">{formatINR(subtotal)} + taxes</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onOpenCart}
-                className="px-4 py-2 rounded-full border border-gold/50 text-gold text-xs font-bold hover:bg-gold/10"
-              >
-                View Cart
-              </button>
-              <Link
-                to="/checkout"
-                className="px-5 py-2 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold flex items-center gap-1.5"
-              >
-                <ShoppingBag className="w-3.5 h-3.5" />
-                <span>Checkout</span>
-              </Link>
-            </div>
-            </div>
+            <button
+              type="button"
+              onClick={onOpenCart}
+              className="w-full bg-wine text-ivory rounded-full border border-gold/60 pl-3 pr-5 py-3 shadow-2xl flex items-center justify-between gap-3 active:scale-[0.99] transition-transform"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 shrink-0 rounded-full bg-gold text-wine flex items-center justify-center font-extrabold text-sm">
+                  {totalQuantity}
+                </span>
+                <span className="text-left min-w-0">
+                  <span className="block text-[11px] text-gold font-bold truncate">
+                    {mode === 'DINE_IN' && tableInfo
+                      ? `Table ${padTableNumber(tableInfo.tableNumber)}`
+                      : 'Home Delivery'}
+                  </span>
+                  <span className="block text-sm font-extrabold">{formatINR(subtotal)}</span>
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5 text-gold text-sm font-extrabold shrink-0">
+                <ShoppingBag className="w-4 h-4" /> View Order
+              </span>
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
