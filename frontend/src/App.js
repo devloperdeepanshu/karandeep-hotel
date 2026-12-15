@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MotionConfig, motion } from 'framer-motion';
 import { SettingsProvider } from './context/SettingsContext';
@@ -14,23 +14,25 @@ import ProtectedRoute from './components/common/ProtectedRoute';
 import HomePage from './pages/customer/HomePage';
 import MenuPage from './pages/customer/MenuPage';
 import DineInPage from './pages/customer/DineInPage';
-import CheckoutPage from './pages/customer/CheckoutPage';
-import OrderTrackingPage from './pages/customer/OrderTrackingPage';
+import LuxuryLoader from './components/common/LuxuryLoader';
 
-import AdminLoginPage from './pages/admin/AdminLoginPage';
-import AdminLayout from './components/admin/AdminLayout';
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import AdminOrdersPage from './pages/admin/AdminOrdersPage';
-import AdminTablesPage from './pages/admin/AdminTablesPage';
-import AdminMenuPage from './pages/admin/AdminMenuPage';
-import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage';
-import AdminSettingsPage from './pages/admin/AdminSettingsPage';
-import AdminWhatsAppPage from './pages/admin/AdminWhatsAppPage';
+// Code-split rarely-needed and admin pages so the customer bundle stays small
+const CheckoutPage = lazy(() => import('./pages/customer/CheckoutPage'));
+const OrderTrackingPage = lazy(() => import('./pages/customer/OrderTrackingPage'));
+const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
+const AdminTablesPage = lazy(() => import('./pages/admin/AdminTablesPage'));
+const AdminMenuPage = lazy(() => import('./pages/admin/AdminMenuPage'));
+const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage'));
+const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
+const AdminWhatsAppPage = lazy(() => import('./pages/admin/AdminWhatsAppPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }, [pathname]);
   return null;
 }
@@ -67,6 +69,7 @@ function App() {
             <AdminAuthProvider>
               <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
 
+              <Suspense fallback={<LuxuryLoader label="Loading..." />}>
               <Routes>
                 {/* Customer Routes */}
                 <Route element={<CustomerShell onOpenCart={() => setCartOpen(true)} />}>
@@ -145,6 +148,7 @@ function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </Suspense>
             </AdminAuthProvider>
           </CartProvider>
         </OrderingModeProvider>

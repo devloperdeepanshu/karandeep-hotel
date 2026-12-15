@@ -6,6 +6,12 @@ const http = require('http');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+let compression = null;
+try {
+  compression = require('compression');
+} catch (_e) {
+  compression = null;
+}
 const path = require('path');
 const { Server } = require('socket.io');
 
@@ -80,14 +86,17 @@ app.use(
     credentials: true,
   })
 );
+if (compression) app.use(compression());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev', {
+  skip: (req) => req.path === '/api/health',
+}));
 app.use(sanitizeInput);
 app.use('/api', apiLimiter);
 
 // Serve frontend static uploaded dish photos
-app.use('/images/uploads', express.static(uploadDir));
+app.use('/images/uploads', express.static(uploadDir, { maxAge: '7d', immutable: true }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -115,12 +124,19 @@ app.use((err, _req, res, _next) => {
 const PORT = Number(process.env.PORT) || 5000;
 
 async function startServer() {
-  await connectDB();
-  await seedDatabase();
-  await whatsappService.autoRestoreIfLinked();
-  server.listen(PORT, () => {
-    console.log(`[Server] KaranDeep Restaurant API running on http://localhost:${PORT}`);
+  // Bind the port FIRST so Render's health check passes immediately; DB work continues in the background.
+  await new Promise((resolve) => {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`[Server] KaranDeep Restaurant API listening on port ${PORT}`);
+      resolve();
+    });
   });
+
+  await connectDB();
+  seedDatabase()
+    .then(() => console.log('[Server] Seed check complete'))
+    .catch((err) => console.error('[Server] Seed failed:', err.message));
+  whatsappService.autoRestoreIfLinked().catch(() => {});
 }
 
 if (require.main === module) {

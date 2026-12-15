@@ -186,7 +186,7 @@ function MenuPage({ onOpenCart }) {
       )}
 
       {/* Sticky Search & Category Pills */}
-      <div className="sticky top-16 z-30 bg-ivory/95 backdrop-blur-md border-b border-gold/20 shadow-sm">
+      <div className="sticky top-16 z-30 bg-ivory border-b border-gold/20 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-3">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">

@@ -140,7 +140,7 @@ function HomePage() {
 
             {/* Cute Mode Cards */}
             <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
-              <div className="rounded-2xl border border-gold/30 bg-wine/75 backdrop-blur-sm p-4">
+              <div className="rounded-2xl border border-gold/30 bg-wine/75 p-4">
                 <div className="flex items-center gap-2 text-gold text-sm font-bold mb-1">
                   <Truck className="w-4 h-4" /> Free Home Delivery
                 </div>
@@ -149,7 +149,7 @@ function HomePage() {
                   <strong className="text-gold">{formatINR(settings.freeDeliveryThreshold || 500)}</strong> or more.
                 </p>
               </div>
-              <div className="rounded-2xl border border-gold/30 bg-wine/75 backdrop-blur-sm p-4">
+              <div className="rounded-2xl border border-gold/30 bg-wine/75 p-4">
                 <div className="flex items-center gap-2 text-gold text-sm font-bold mb-1">
                   <QrCode className="w-4 h-4" /> Instant Table QR + WhatsApp
                 </div>
@@ -327,6 +327,8 @@ function HomePage() {
             <img
               src="/images/dining-experience.jpg"
               alt="Fine Dining Table Experience at KaranDeep"
+              loading="lazy"
+              decoding="async"
               className="w-full h-[360px] sm:h-[420px] object-cover rounded-2xl"
             />
           </div>

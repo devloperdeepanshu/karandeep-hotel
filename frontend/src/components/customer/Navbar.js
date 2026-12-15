@@ -20,7 +20,7 @@ function Navbar({ onOpenCart }) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-wine/95 backdrop-blur-md text-ivory border-b border-gold/25 shadow-md">
+    <header className="sticky top-0 z-40 bg-wine text-ivory border-b border-gold/25 shadow-md">
       {/* Top mode strip */}
       <div className="bg-burgundy/90 border-b border-gold/15 px-4 py-1.5 text-xs">
         <div className="max-w-7xl mx-auto flex items-center justify-between">

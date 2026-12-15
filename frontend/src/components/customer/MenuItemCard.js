@@ -35,7 +35,7 @@ function MenuItemCard({ item }) {
 
   return (
     <div
-      className={`bg-white rounded-3xl border overflow-hidden transition-[transform,box-shadow,border-color] duration-300 butter-ease flex flex-col justify-between will-change-transform ${
+      className={`bg-white rounded-3xl border overflow-hidden transition-[transform,box-shadow,border-color] duration-300 butter-ease flex flex-col justify-between ${
         item.isAvailable
           ? 'border-gold/30 hover:border-burgundy/40 hover:shadow-card hover:-translate-y-1'
           : 'border-charcoal/15 opacity-65'
@@ -49,6 +49,9 @@ function MenuItemCard({ item }) {
             alt={item.name}
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
             loading="lazy"
+            decoding="async"
+            width="640"
+            height="480"
           />
           {!item.isAvailable && (
             <div className="absolute inset-0 bg-charcoal/55 flex items-center justify-center">
