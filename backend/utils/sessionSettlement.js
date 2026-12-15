@@ -30,9 +30,9 @@ async function closeStrayFinishedSessions(tableId, excludeSessionId = null) {
 
 async function reconcileTableSession(
   tableId,
-  { triggerWhatsAppOnComplete = false, skipStraySweep = false, io = null } = {}
+  { triggerWhatsAppOnComplete = false, skipStraySweep = false, preloadedTable = null, io = null } = {}
 ) {
-  const table = await Table.findById(tableId);
+  const table = preloadedTable || (await Table.findById(tableId));
   if (!table) {
     return { table: null, activeSession: null, sessionOrders: [], tableCleared: false };
   }

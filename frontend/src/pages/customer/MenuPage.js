@@ -10,6 +10,7 @@ import {
   Plus,
   X,
   ArrowUp,
+  Dices,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -19,6 +20,7 @@ import { useSettings } from '../../context/SettingsContext';
 import MenuItemCard from '../../components/customer/MenuItemCard';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, padTableNumber } from '../../utils/format';
+import { getStaticDishImage } from '../../utils/menuImages';
 
 function categoryEmoji(name = '') {
   const n = name.toLowerCase();
@@ -69,8 +71,32 @@ function MenuPage({ onOpenCart, embedded = false }) {
   const [onlyPopular, setOnlyPopular] = useState(false);
   const [moodFilter, setMoodFilter] = useState('ALL');
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [surpriseDish, setSurpriseDish] = useState(null);
 
-  const { qtyByKey, totalQuantity, addItem } = useCart();
+  const { items: cartItems, qtyByKey, totalQuantity, addItem } = useCart();
+
+  const cartCountByCategory = useMemo(() => {
+    const counts = {};
+    cartItems.forEach((ci) => {
+      if (ci.categoryName) {
+        counts[ci.categoryName] = (counts[ci.categoryName] || 0) + (ci.quantity || 0);
+      }
+    });
+    return counts;
+  }, [cartItems]);
+
+  const pickSurpriseDish = useCallback(() => {
+    const pool = items.filter(
+      (i) => i.isAvailable && (i.isPopular || i.isRecommended || i.isSpecial)
+    );
+    const candidates = pool.length > 0 ? pool : items.filter((i) => i.isAvailable);
+    if (candidates.length === 0) return;
+    const filtered = candidates.length > 1 && surpriseDish
+      ? candidates.filter((c) => c._id !== surpriseDish._id)
+      : candidates;
+    const pick = filtered[Math.floor(Math.random() * filtered.length)];
+    setSurpriseDish(pick);
+  }, [items, surpriseDish]);
   const { mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
 
@@ -276,13 +302,21 @@ function MenuPage({ onOpenCart, embedded = false }) {
             <button
               type="button"
               onClick={() => setOnlyPopular((v) => !v)}
-              className={`px-5 py-2.5 rounded-full text-xs font-extrabold border transition-colors shrink-0 ${
+              className={`px-4 py-2.5 rounded-full text-xs font-extrabold border transition-colors shrink-0 ${
                 onlyPopular
                   ? 'bg-burgundy text-ivory border-burgundy'
                   : 'bg-white text-wine border-gold/40 hover:border-burgundy'
               }`}
             >
               ★ Popular
+            </button>
+
+            <button
+              type="button"
+              onClick={pickSurpriseDish}
+              className="px-4 py-2.5 rounded-full text-xs font-extrabold bg-gold text-wine hover:bg-gold-soft border border-gold-muted transition-all active:scale-95 inline-flex items-center gap-1.5 shrink-0 shadow-sm"
+            >
+              <Dices className="w-4 h-4" /> Surprise Me!
             </button>
           </div>
 
@@ -319,27 +353,107 @@ function MenuPage({ onOpenCart, embedded = false }) {
             >
               All ({items.length})
             </button>
-            {categories.map((cat) => (
-              <button
-                key={cat._id}
-                type="button"
-                onClick={(e) => {
-                  setSelectedCategory(cat._id);
-                  e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                }}
-                className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border transition-colors duration-200 ${
-                  selectedCategory === cat._id
-                    ? 'bg-wine text-gold border-wine shadow-sm'
-                    : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
-                }`}
-              >
-                <span aria-hidden="true" className="mr-1">{categoryEmoji(cat.name)}</span>
-                {cat.name}
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const catQty = cartCountByCategory[cat.name] || 0;
+              return (
+                <button
+                  key={cat._id}
+                  type="button"
+                  onClick={(e) => {
+                    setSelectedCategory(cat._id);
+                    e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                  }}
+                  className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border transition-colors duration-200 inline-flex items-center gap-1.5 ${
+                    selectedCategory === cat._id
+                      ? 'bg-wine text-gold border-wine shadow-sm'
+                      : 'bg-white text-charcoal border-gold/30 hover:border-burgundy'
+                  }`}
+                >
+                  <span aria-hidden="true">{categoryEmoji(cat.name)}</span>
+                  <span>{cat.name}</span>
+                  {catQty > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-gold text-wine text-[11px] font-extrabold leading-none">
+                      {catQty}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
+
+      {/* Interactive Chef's Surprise Roulette Card */}
+      <AnimatePresence>
+        {surpriseDish && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="max-w-7xl mx-auto px-4 sm:px-6 pt-5"
+          >
+            <div className="bg-wine text-ivory rounded-3xl border-2 border-gold/60 p-4 sm:p-5 shadow-luxury flex flex-col sm:flex-row items-center gap-4 justify-between">
+              <div className="flex items-center gap-4 min-w-0 w-full sm:w-auto">
+                <img
+                  src={getStaticDishImage(surpriseDish)}
+                  alt={surpriseDish.name}
+                  className="w-20 h-20 rounded-2xl object-cover border border-gold/50 shrink-0"
+                />
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold text-wine text-[11px] font-extrabold mb-1">
+                    <Sparkles className="w-3 h-3" /> Chef&apos;s Surprise Pick
+                  </span>
+                  <h3 className="font-serif text-xl font-bold text-ivory truncate">
+                    {surpriseDish.name}
+                  </h3>
+                  <p className="text-xs text-ivory/80">
+                    {surpriseDish.categoryName} • {formatINR(
+                      Array.isArray(surpriseDish.variants) && surpriseDish.variants.length > 0
+                        ? surpriseDish.variants[0].price
+                        : surpriseDish.price
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={pickSurpriseDish}
+                  className="px-4 py-2 rounded-full border border-gold/60 text-gold hover:bg-gold/15 text-xs font-extrabold inline-flex items-center gap-1.5"
+                >
+                  <Dices className="w-3.5 h-3.5" /> Spin Again
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const hasVars = Array.isArray(surpriseDish.variants) && surpriseDish.variants.length > 0;
+                    addItem({
+                      menuItemId: surpriseDish._id,
+                      name: surpriseDish.name,
+                      categoryName: surpriseDish.categoryName,
+                      variantLabel: hasVars ? surpriseDish.variants[0].label : '',
+                      price: hasVars ? surpriseDish.variants[0].price : surpriseDish.price,
+                      quantity: 1,
+                    });
+                  }}
+                  className="px-5 py-2 rounded-full bg-gold text-wine hover:bg-gold-soft text-xs font-extrabold inline-flex items-center gap-1.5 shadow"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Dish
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSurpriseDish(null)}
+                  className="p-2 rounded-full text-ivory/70 hover:text-gold"
+                  aria-label="Close Surprise Pick"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Menu Grid */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8 sm:space-y-12">

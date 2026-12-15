@@ -3,7 +3,6 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { UtensilsCrossed, Receipt, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import api from '../../services/api';
 import { useOrderingMode } from '../../context/OrderingModeContext';
-import LuxuryLoader from '../../components/common/LuxuryLoader';
 import MenuPage from './MenuPage';
 import WelcomeArch from '../../components/customer/WelcomeArch';
 import { formatTimeOnly, padTableNumber } from '../../utils/format';
@@ -64,12 +63,8 @@ function DineInPage({ onOpenCart }) {
     }
   }
 
-  if (resolvingTable) {
-    return (
-      <div className="min-h-[70vh] bg-ivory flex items-center justify-center">
-        <LuxuryLoader label="Identifying your dining table..." />
-      </div>
-    );
+  if (resolvingTable && !tableInfo) {
+    return <WelcomeArch loading onDone={closeWelcome} />;
   }
 
   if (!urlToken && !tableInfo) {

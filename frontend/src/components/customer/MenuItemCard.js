@@ -10,6 +10,7 @@ function MenuItemCard({ item, qty = 0, variantQtys = '' }) {
   const [selectedVariant, setSelectedVariant] = useState(
     hasVariants ? item.variants[0].label : ''
   );
+  const [justAdded, setJustAdded] = useState(false);
 
   const activePrice = hasVariants
     ? (item.variants.find((v) => v.label === selectedVariant)?.price ?? item.price)
@@ -32,9 +33,15 @@ function MenuItemCard({ item, qty = 0, variantQtys = '' }) {
     }
   }
 
+  function triggerPop() {
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 750);
+  }
+
   function handleAdd() {
     if (!item.isAvailable) return;
     buzz();
+    triggerPop();
     addItem({
       menuItemId: item._id,
       name: item.name,
@@ -131,8 +138,14 @@ function MenuItemCard({ item, qty = 0, variantQtys = '' }) {
           )}
         </div>
 
-        <div className="px-3 sm:px-5 pb-3 sm:pb-4 pt-1 sm:pt-3 flex items-center justify-between sm:border-t border-cream">
+        <div className="relative px-3 sm:px-5 pb-3 sm:pb-4 pt-1 sm:pt-3 flex items-center justify-between sm:border-t border-cream">
           <span className="text-lg sm:text-xl font-extrabold text-charcoal">{formatINR(activePrice)}</span>
+
+          {justAdded && (
+            <span className="kd-rise absolute -top-6 right-3 px-2.5 py-0.5 rounded-full bg-gold text-wine text-[11px] font-extrabold shadow-md pointer-events-none">
+              +1 Added ✨
+            </span>
+          )}
 
           {!item.isAvailable ? (
             <span className="text-xs px-3 py-1.5 rounded-full bg-cream text-charcoal/55 font-bold">
@@ -148,10 +161,14 @@ function MenuItemCard({ item, qty = 0, variantQtys = '' }) {
               >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="min-w-[1.5rem] text-center text-sm font-bold">{currentQty}</span>
+              <span key={currentQty} className="kd-pop min-w-[1.5rem] text-center text-sm font-bold">{currentQty}</span>
               <button
                 type="button"
-                onClick={() => updateQuantity(cartKey, currentQty + 1)}
+                onClick={() => {
+                  buzz();
+                  triggerPop();
+                  updateQuantity(cartKey, currentQty + 1);
+                }}
                 className="px-3.5 py-2 active:scale-95 active:bg-wine hover:bg-wine transition-colors"
                 aria-label="Increase"
               >

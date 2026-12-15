@@ -38,10 +38,20 @@ router.get('/resolve', async (req, res) => {
       return res.status(403).json({ message: 'This table is currently inactive. Please ask our staff for assistance.' });
     }
 
-    const reconciled = await reconcileTableSession(table._id, {
-      io: req.app.get('io'),
-    });
-    const freshTable = reconciled.table || table;
+    let freshTable = table;
+    let activeSession = null;
+    let sessionOrders = [];
+
+    if (table.currentSession || table.status !== 'Available') {
+      const reconciled = await reconcileTableSession(table._id, {
+        preloadedTable: table,
+        skipStraySweep: Boolean(table.currentSession),
+        io: req.app.get('io'),
+      });
+      freshTable = reconciled.table || table;
+      activeSession = reconciled.activeSession;
+      sessionOrders = reconciled.sessionOrders;
+    }
 
     return res.json({
       table: {
@@ -51,8 +61,8 @@ router.get('/resolve', async (req, res) => {
         seatingCapacity: freshTable.seatingCapacity,
         status: freshTable.status,
       },
-      activeSession: reconciled.activeSession,
-      sessionOrders: reconciled.sessionOrders,
+      activeSession,
+      sessionOrders,
       welcomeMessage: 'Welcome to KaranDeep',
       tableMessage: `You are dining at Table ${String(freshTable.tableNumber).padStart(2, '0')}`,
     });
