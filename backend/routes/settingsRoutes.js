@@ -8,15 +8,13 @@ const WhatsAppLog = require('../models/WhatsAppLog');
 const Review = require('../models/Review');
 const Table = require('../models/Table');
 const { requireAdminAuth, requireRoles } = require('../middleware/auth');
+const { getCachedSettings, invalidateSettingsCache } = require('../utils/settingsCache');
 
 const router = express.Router();
 
 router.get('/public', async (_req, res) => {
   try {
-    let settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
-    if (!settings) {
-      settings = await RestaurantSettings.create({ singletonKey: 'PRIMARY' });
-    }
+    const settings = await getCachedSettings();
     return res.json({
       settings: {
         restaurantName: settings.restaurantName,
@@ -46,10 +44,7 @@ router.get('/public', async (_req, res) => {
 
 router.get('/', requireAdminAuth, requireRoles('OWNER', 'MANAGER'), async (_req, res) => {
   try {
-    let settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
-    if (!settings) {
-      settings = await RestaurantSettings.create({ singletonKey: 'PRIMARY' });
-    }
+    const settings = await getCachedSettings();
     return res.json({
       settings,
       integrations: {
@@ -73,6 +68,7 @@ router.put('/', requireAdminAuth, requireRoles('OWNER', 'MANAGER'), async (req, 
       { $set: payload },
       { new: true, upsert: true, runValidators: true }
     );
+    invalidateSettingsCache(settings);
 
     const io = req.app.get('io');
     if (io) io.emit('settings:updated', settings);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
@@ -8,6 +9,7 @@ import {
   ShoppingBag,
   Plus,
   X,
+  ArrowUp,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -56,6 +58,8 @@ function matchesMood(item, moodKey) {
 }
 
 function MenuPage({ onOpenCart, embedded = false }) {
+  const [searchParams] = useSearchParams();
+  const initialCatParam = searchParams.get('cat') || '';
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [offers, setOffers] = useState([]);
@@ -64,6 +68,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyPopular, setOnlyPopular] = useState(false);
   const [moodFilter, setMoodFilter] = useState('ALL');
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const { qtyByKey, totalQuantity, addItem } = useCart();
   const { mode, tableInfo } = useOrderingMode();
@@ -72,14 +77,32 @@ function MenuPage({ onOpenCart, embedded = false }) {
   const fetchMenu = useCallback(async () => {
     try {
       const { data } = await api.get('/menu');
-      setCategories(data.categories || []);
+      const cats = data.categories || [];
+      setCategories(cats);
       setItems(data.items || []);
       setOffers(data.offers || []);
+      if (initialCatParam && cats.length > 0) {
+        const match = cats.find(
+          (c) =>
+            c._id === initialCatParam ||
+            c.name.toLowerCase() === initialCatParam.trim().toLowerCase()
+        );
+        if (match) setSelectedCategory(match._id);
+      }
     } catch (_err) {
       // handled gracefully
     } finally {
       setLoading(false);
     }
+  }, [initialCatParam]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 520;
+      setShowScrollTop((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
@@ -381,6 +404,20 @@ function MenuPage({ onOpenCart, embedded = false }) {
           ))
         )}
       </div>
+
+      {/* Quick Back-to-Top Pill */}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll back to top"
+          className={`fixed right-4 z-30 w-10 h-10 rounded-full bg-white text-wine border border-gold shadow-lg flex items-center justify-center hover:bg-cream transition-all ${
+            totalQuantity > 0 ? 'bottom-24' : 'bottom-6'
+          }`}
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+      )}
 
       {/* Floating Bottom Cart Pill */}
       <AnimatePresence>

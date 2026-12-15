@@ -3,11 +3,19 @@ const fs = require('fs');
 const pino = require('pino');
 const QRCode = require('qrcode');
 const WhatsAppLog = require('../models/WhatsAppLog');
-const RestaurantSettings = require('../models/RestaurantSettings');
 const Review = require('../models/Review');
+const { getCachedSettings } = require('../utils/settingsCache');
 const { generateInvoicePdf, generateSessionInvoicePdf } = require('../utils/pdfGenerator');
 
-const AUTH_DIR = path.join(__dirname, '..', '.whatsapp-auth');
+const DATA_ROOT = process.env.PERSISTENT_DATA_DIR
+  ? path.resolve(process.env.PERSISTENT_DATA_DIR)
+  : path.join(__dirname, '..');
+const AUTH_DIR = process.env.WHATSAPP_AUTH_DIR
+  ? path.resolve(process.env.WHATSAPP_AUTH_DIR)
+  : path.join(DATA_ROOT, '.whatsapp-auth');
+const PERSISTENT_STORAGE_CONFIGURED = Boolean(
+  process.env.PERSISTENT_DATA_DIR || process.env.WHATSAPP_AUTH_DIR
+);
 const HERO_CARD_PATH = path.resolve(__dirname, '..', '..', 'frontend', 'public', 'images', 'hero-dining.jpg');
 
 const POLL_OPTIONS = [
@@ -45,6 +53,7 @@ function getStatus() {
     connectedName: state.connectedName,
     lastError: state.lastError,
     hasSavedSession: fs.existsSync(path.join(AUTH_DIR, 'creds.json')),
+    persistentStorageConfigured: PERSISTENT_STORAGE_CONFIGURED,
   };
 }
 
@@ -550,7 +559,7 @@ async function sendTextMessage(phone, text, meta = {}) {
 async function sendOrderConfirmation(order) {
   const phone = order?.customerInfo?.phone;
   if (!phone || !toJid(phone)) return null;
-  const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
+  const settings = await getCachedSettings();
   if (settings && settings.whatsappAutoOrderEnabled === false) return null;
 
   const caption = buildOrderConfirmationText(order, settings);
@@ -597,7 +606,7 @@ async function sendStarRatingPoll(phone, meta = {}) {
 async function sendOrderBill(order) {
   const phone = order?.customerInfo?.phone;
   if (!phone || !toJid(phone)) return null;
-  const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
+  const settings = await getCachedSettings();
   if (settings && settings.whatsappAutoBillEnabled === false) return null;
 
   const caption = buildOrderBillText(order, settings);
@@ -633,7 +642,7 @@ async function sendOrderBill(order) {
 }
 
 async function sendSessionBill(session, orders) {
-  const settings = await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean();
+  const settings = await getCachedSettings();
   if (settings && settings.whatsappAutoBillEnabled === false) return [];
   const validOrders = (orders || []).filter((o) => o.status !== 'Cancelled');
   const phones = Array.from(

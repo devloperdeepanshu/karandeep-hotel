@@ -190,6 +190,12 @@ function AdminWhatsAppPage() {
             </div>
           )}
 
+          {!waState.persistentStorageConfigured && (
+            <div className="bg-cream/70 border border-gold/35 rounded-2xl p-3 text-xs text-charcoal/80">
+              <strong className="text-wine">Session Tip:</strong> If the cloud server restarts after inactivity, tap <strong>Connect WhatsApp</strong> once to re-link. Mounting a persistent disk with <code className="font-mono text-[11px]">PERSISTENT_DATA_DIR</code> keeps the session linked permanently.
+            </div>
+          )}
+
           {isConnected ? (
             <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 space-y-3">
               <div className="flex items-center gap-2 text-emerald-900 font-extrabold">

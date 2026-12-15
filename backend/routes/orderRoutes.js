@@ -15,6 +15,7 @@ const { normalizePhone, isValidIndianPhone } = require('../middleware/validate')
 const { verifyTableQrTokenFormat } = require('../utils/qrToken');
 const { generateInvoicePdf } = require('../utils/pdfGenerator');
 const { reconcileTableSession } = require('../utils/sessionSettlement');
+const { getCachedSettings } = require('../utils/settingsCache');
 const whatsappService = require('../services/whatsappService');
 
 const router = express.Router();
@@ -49,14 +50,6 @@ router.post('/', orderLimiter, async (req, res) => {
       idempotencyKey,
     } = req.body;
 
-    // Duplicate order submission protection
-    if (idempotencyKey) {
-      const existingOrder = await Order.findOne({ idempotencyKey: String(idempotencyKey) });
-      if (existingOrder) {
-        return res.status(200).json({ order: existingOrder, deduplicated: true });
-      }
-    }
-
     if (!['HOME_DELIVERY', 'DINE_IN'].includes(orderType)) {
       return res.status(400).json({ message: 'Valid orderType (HOME_DELIVERY or DINE_IN) is required' });
     }
@@ -65,19 +58,51 @@ router.post('/', orderLimiter, async (req, res) => {
       return res.status(400).json({ message: 'Your cart is empty' });
     }
 
-    const settings =
-      (await RestaurantSettings.findOne({ singletonKey: 'PRIMARY' }).lean()) ||
-      (await RestaurantSettings.create({ singletonKey: 'PRIMARY' }));
+    if (orderType === 'DINE_IN' && (!tableToken || typeof tableToken !== 'string')) {
+      return res.status(400).json({ message: 'Table QR verification token is required for dine-in orders' });
+    }
 
-    // Validate ordering mode specifics
-    let tableDoc = null;
+    if (orderType === 'HOME_DELIVERY') {
+      const cleanName = String(customerInfo.name || '').trim();
+      const cleanPhone = normalizePhone(customerInfo.phone);
+      const cleanAddress = String(customerInfo.address || '').trim();
+      if (!cleanName) {
+        return res.status(400).json({ message: 'Customer name is required for home delivery' });
+      }
+      if (!isValidIndianPhone(cleanPhone)) {
+        return res.status(400).json({ message: 'Valid 10-digit mobile number is required' });
+      }
+      if (cleanAddress.length < 6) {
+        return res.status(400).json({ message: 'Complete delivery address is required' });
+      }
+    }
+
+    const menuItemIds = [...new Set(items.map((e) => e.menuItemId).filter(Boolean))];
+    const offerIds = [...new Set(items.map((e) => e.offerId).filter(Boolean))];
+
+    // Parallel initial DB batch: idempotency, cached settings, table, menu items, offers, promo
+    const [existingOrder, settings, initialTable, menuDocs, offerDocs, promoDoc] = await Promise.all([
+      idempotencyKey ? Order.findOne({ idempotencyKey: String(idempotencyKey) }) : Promise.resolve(null),
+      getCachedSettings(),
+      orderType === 'DINE_IN' ? Table.findOne({ qrToken: tableToken.trim() }) : Promise.resolve(null),
+      menuItemIds.length > 0 ? MenuItem.find({ _id: { $in: menuItemIds } }).lean() : Promise.resolve([]),
+      offerIds.length > 0 ? Offer.find({ _id: { $in: offerIds } }).lean() : Promise.resolve([]),
+      discountCode && String(discountCode).trim()
+        ? Offer.findOne({ code: String(discountCode).trim().toUpperCase(), isActive: true, offerType: 'DISCOUNT' }).lean()
+        : Promise.resolve(null),
+    ]);
+
+    if (existingOrder) {
+      return res.status(200).json({ order: existingOrder, deduplicated: true });
+    }
+
+    const menuMap = new Map(menuDocs.map((m) => [String(m._id), m]));
+    const offerMap = new Map(offerDocs.map((o) => [String(o._id), o]));
+
+    let tableDoc = initialTable;
     let sessionDoc = null;
 
     if (orderType === 'DINE_IN') {
-      if (!tableToken || typeof tableToken !== 'string') {
-        return res.status(400).json({ message: 'Table QR verification token is required for dine-in orders' });
-      }
-      tableDoc = await Table.findOne({ qrToken: tableToken.trim() });
       if (!tableDoc || !verifyTableQrTokenFormat(tableDoc, tableToken)) {
         return res.status(403).json({ message: 'Invalid table QR token. Please re-scan the QR code on your table.' });
       }
@@ -85,8 +110,11 @@ router.post('/', orderLimiter, async (req, res) => {
         return res.status(403).json({ message: 'This table is currently inactive. Please contact staff.' });
       }
 
-      // Reconcile any finished/stale session first, then find or create active DiningSession bound to THIS table
-      const reconciled = await reconcileTableSession(tableDoc._id, { io: req.app.get('io') });
+      // Fast reconcile: only sweep stray sessions if no currentSession exists
+      const reconciled = await reconcileTableSession(tableDoc._id, {
+        skipStraySweep: Boolean(tableDoc.currentSession),
+        io: req.app.get('io'),
+      });
       tableDoc = reconciled.table || tableDoc;
 
       if (tableDoc.currentSession) {
@@ -104,23 +132,9 @@ router.post('/', orderLimiter, async (req, res) => {
           status: 'Active',
         });
       }
-    } else {
-      // HOME_DELIVERY validation
-      const cleanName = String(customerInfo.name || '').trim();
-      const cleanPhone = normalizePhone(customerInfo.phone);
-      const cleanAddress = String(customerInfo.address || '').trim();
-      if (!cleanName) {
-        return res.status(400).json({ message: 'Customer name is required for home delivery' });
-      }
-      if (!isValidIndianPhone(cleanPhone)) {
-        return res.status(400).json({ message: 'Valid 10-digit mobile number is required' });
-      }
-      if (cleanAddress.length < 6) {
-        return res.status(400).json({ message: 'Complete delivery address is required' });
-      }
     }
 
-    // Build authoritative server-side line items (never trust client price!)
+    // Build authoritative server-side line items from batched Maps (0 extra DB round-trips)
     const orderItems = [];
     let subtotal = 0;
 
@@ -131,7 +145,7 @@ router.post('/', orderLimiter, async (req, res) => {
       }
 
       if (entry.offerId) {
-        const offer = await Offer.findById(entry.offerId).lean();
+        const offer = offerMap.get(String(entry.offerId));
         if (!offer || !offer.isActive || !offer.isOrderableItem || offer.price == null) {
           return res.status(400).json({ message: 'Selected special offer is unavailable' });
         }
@@ -149,7 +163,7 @@ router.post('/', orderLimiter, async (req, res) => {
           cookingInstructions: String(entry.cookingInstructions || '').trim(),
         });
       } else if (entry.menuItemId) {
-        const menuItem = await MenuItem.findById(entry.menuItemId).lean();
+        const menuItem = menuMap.get(String(entry.menuItemId));
         if (!menuItem) {
           return res.status(404).json({ message: 'Menu item not found' });
         }
@@ -196,20 +210,16 @@ router.post('/', orderLimiter, async (req, res) => {
       });
     }
 
-    // Discount lookup if promo code supplied
+    // Discount calculation from pre-fetched promoDoc
     let discountAmount = 0;
     let appliedCode = '';
-    if (discountCode && String(discountCode).trim()) {
-      const code = String(discountCode).trim().toUpperCase();
-      const promo = await Offer.findOne({ code, isActive: true, offerType: 'DISCOUNT' }).lean();
-      if (promo && subtotal >= (promo.minOrderAmount || 0)) {
-        if (promo.discountType === 'PERCENT') {
-          discountAmount = Math.round((subtotal * promo.discountValue) / 100);
-        } else if (promo.discountType === 'FLAT') {
-          discountAmount = Math.min(subtotal, promo.discountValue);
-        }
-        appliedCode = code;
+    if (promoDoc && subtotal >= (promoDoc.minOrderAmount || 0)) {
+      if (promoDoc.discountType === 'PERCENT') {
+        discountAmount = Math.round((subtotal * promoDoc.discountValue) / 100);
+      } else if (promoDoc.discountType === 'FLAT') {
+        discountAmount = Math.min(subtotal, promoDoc.discountValue);
       }
+      appliedCode = promoDoc.code;
     }
 
     // Delivery fee rule (Free Home Delivery on min order ₹500 by default)
@@ -335,13 +345,11 @@ router.post('/', orderLimiter, async (req, res) => {
       if (finalPaymentStatus === 'PAID') {
         sessionDoc.paidAmount = Math.round((sessionDoc.paidAmount + grandTotal) * 100) / 100;
       }
-      await sessionDoc.save();
-
       tableDoc.currentSession = sessionDoc._id;
       if (['Available', 'Occupied'].includes(tableDoc.status)) {
         tableDoc.status = 'Order Pending';
       }
-      await tableDoc.save();
+      await Promise.all([sessionDoc.save(), tableDoc.save()]);
     }
 
     const io = req.app.get('io');
@@ -484,6 +492,7 @@ router.patch('/:id/status', requireAdminAuth, async (req, res) => {
     if (order.diningSession && order.table) {
       const reconciled = await reconcileTableSession(order.table, {
         triggerWhatsAppOnComplete: status === 'Completed' && prevStatus !== 'Completed',
+        skipStraySweep: status !== 'Completed' && status !== 'Cancelled',
         io,
       });
       tableCleared = reconciled.tableCleared;

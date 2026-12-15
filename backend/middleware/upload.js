@@ -2,8 +2,10 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Save uploaded dish photos directly into the frontend static directory (never stored in MongoDB)
-const uploadDir = path.resolve(__dirname, '..', '..', 'frontend', 'public', 'images', 'uploads');
+// Save uploaded dish photos into optional PERSISTENT_DATA_DIR/uploads or frontend static directory (never stored in MongoDB)
+const uploadDir = process.env.PERSISTENT_DATA_DIR
+  ? path.join(path.resolve(process.env.PERSISTENT_DATA_DIR), 'uploads')
+  : path.resolve(__dirname, '..', '..', 'frontend', 'public', 'images', 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

@@ -30,7 +30,7 @@ async function closeStrayFinishedSessions(tableId, excludeSessionId = null) {
 
 async function reconcileTableSession(
   tableId,
-  { triggerWhatsAppOnComplete = false, io = null } = {}
+  { triggerWhatsAppOnComplete = false, skipStraySweep = false, io = null } = {}
 ) {
   const table = await Table.findById(tableId);
   if (!table) {
@@ -47,13 +47,19 @@ async function reconcileTableSession(
     if (!session || session.status === 'Closed') {
       table.status = 'Available';
       table.currentSession = null;
-      await Promise.all([table.save(), closeStrayFinishedSessions(table._id)]);
+      await Promise.all([
+        table.save(),
+        skipStraySweep ? Promise.resolve() : closeStrayFinishedSessions(table._id),
+      ]);
       tableCleared = true;
     } else {
 
       const billableOrders = sessionOrders.filter((o) => o.status !== 'Cancelled');
-      const activeTotal = billableOrders.reduce((sum, o) => sum + o.grandTotal, 0);
-      session.totalAmount = Math.round(activeTotal * 100) / 100;
+      const nextTotal = Math.round(
+        billableOrders.reduce((sum, o) => sum + o.grandTotal, 0) * 100
+      ) / 100;
+      const sessionChanged = session.totalAmount !== nextTotal;
+      session.totalAmount = nextTotal;
 
       const openOrders = sessionOrders.filter(
         (o) => !['Completed', 'Cancelled'].includes(o.status)
@@ -62,12 +68,13 @@ async function reconcileTableSession(
       if (sessionOrders.length > 0 && openOrders.length === 0) {
         session.status = 'Closed';
         session.closedAt = session.closedAt || new Date();
-        await session.save();
-
         table.status = 'Available';
         table.currentSession = null;
-        await table.save();
-        await closeStrayFinishedSessions(table._id);
+        await Promise.all([
+          session.save(),
+          table.save(),
+          closeStrayFinishedSessions(table._id),
+        ]);
         tableCleared = true;
 
         const allPaid = billableOrders.length > 0 && billableOrders.every((o) => o.paymentStatus === 'PAID');
@@ -101,8 +108,6 @@ async function reconcileTableSession(
         return { table, activeSession: null, sessionOrders: [], tableCleared };
       }
 
-      await session.save();
-
       let nextTableStatus = 'Occupied';
       if (openOrders.some((o) => o.status === 'Preparing')) {
         nextTableStatus = 'Order Preparing';
@@ -112,12 +117,18 @@ async function reconcileTableSession(
         nextTableStatus = 'Bill Requested';
       }
 
+      const savePromises = [];
+      if (sessionChanged) savePromises.push(session.save());
       if (table.status !== nextTableStatus) {
         table.status = nextTableStatus;
-        await table.save();
+        savePromises.push(table.save());
       }
-
-      await closeStrayFinishedSessions(table._id, session._id);
+      if (!skipStraySweep) {
+        savePromises.push(closeStrayFinishedSessions(table._id, session._id));
+      }
+      if (savePromises.length > 0) {
+        await Promise.all(savePromises);
+      }
 
       return {
         table,
@@ -127,11 +138,10 @@ async function reconcileTableSession(
       };
     }
   } else {
-    await closeStrayFinishedSessions(table._id);
-    if (table.status !== 'Available') {
-      table.status = 'Available';
-      await table.save();
-    }
+    await Promise.all([
+      skipStraySweep ? Promise.resolve() : closeStrayFinishedSessions(table._id),
+      table.status !== 'Available' ? (() => { table.status = 'Available'; return table.save(); })() : Promise.resolve(),
+    ]);
   }
 
   if (io && tableCleared) {

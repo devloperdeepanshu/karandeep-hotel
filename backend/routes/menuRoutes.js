@@ -14,12 +14,10 @@ function slugify(text) {
     .replace(/^-+|-+$/g, '');
 }
 
-// Public customer menu
+// Public customer menu (parallelized DB queries for minimal latency)
 router.get('/', async (req, res) => {
   try {
     const { category, search } = req.query;
-    const categories = await MenuCategory.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean();
-
     const itemFilter = {};
     if (category) {
       itemFilter.category = category;
@@ -29,8 +27,11 @@ router.get('/', async (req, res) => {
       itemFilter.$or = [{ name: regex }, { description: regex }, { categoryName: regex }];
     }
 
-    const items = await MenuItem.find(itemFilter).sort({ displayOrder: 1, name: 1 }).lean();
-    const offers = await Offer.find({ isActive: true }).sort({ displayOrder: 1 }).lean();
+    const [categories, items, offers] = await Promise.all([
+      MenuCategory.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
+      MenuItem.find(itemFilter).sort({ displayOrder: 1, name: 1 }).lean(),
+      Offer.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+    ]);
 
     return res.json({ categories, items, offers });
   } catch (err) {

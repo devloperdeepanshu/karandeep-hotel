@@ -21,6 +21,19 @@ import { useSettings } from '../../context/SettingsContext';
 import MenuItemCard from '../../components/customer/MenuItemCard';
 import { formatINR } from '../../utils/format';
 
+const CRAVING_CATEGORIES = [
+  { name: 'Main Course', img: '/images/dishes/dal.jpg' },
+  { name: 'Paneer Special', img: '/images/dishes/paneer.jpg' },
+  { name: 'Breads / Roti', img: '/images/dishes/roti-naan.jpg' },
+  { name: 'KaranDeep Special', img: '/images/dishes/tikka.jpg' },
+  { name: 'Sizzlers', img: '/images/dishes/sizzler.jpg' },
+  { name: 'South Indian', img: '/images/dishes/dosa.jpg' },
+  { name: 'Chinese', img: '/images/dishes/noodles.jpg' },
+  { name: 'Pizza Corner', img: '/images/dishes/pizza.jpg' },
+  { name: 'Chaat Counter', img: '/images/dishes/chaat.jpg' },
+  { name: 'Drinks / Beverages', img: '/images/dishes/beverages.jpg' },
+];
+
 function HomePage() {
   const [popularItems, setPopularItems] = useState([]);
   const [specialItems, setSpecialItems] = useState([]);
@@ -223,6 +236,40 @@ function HomePage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* QUICK VISUAL CRAVING STRIP */}
+      <section className="pt-10 pb-2 max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-serif text-2xl sm:text-3xl text-wine font-bold">
+            Explore by Craving
+          </h2>
+          <Link to="/menu" className="text-xs font-extrabold text-burgundy hover:text-wine">
+            See All 17 Categories →
+          </Link>
+        </div>
+        <div className="flex gap-3.5 overflow-x-auto pb-3 scrollbar-hide">
+          {CRAVING_CATEGORIES.map((cat) => (
+            <Link
+              key={cat.name}
+              to={`/menu?cat=${encodeURIComponent(cat.name)}`}
+              className="group shrink-0 w-28 sm:w-32 bg-white rounded-2xl border border-gold/30 hover:border-burgundy p-2 text-center shadow-sm transition-all"
+            >
+              <div className="w-full h-20 rounded-xl overflow-hidden bg-cream mb-2">
+                <img
+                  src={cat.img}
+                  alt={cat.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                />
+              </div>
+              <p className="text-xs font-extrabold text-wine leading-tight truncate px-1">
+                {cat.name}
+              </p>
+            </Link>
+          ))}
         </div>
       </section>
 
