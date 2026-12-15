@@ -72,7 +72,8 @@ async function reconcileTableSession(
         await closeStrayFinishedSessions(table._id);
         tableCleared = true;
 
-        if (triggerWhatsAppOnComplete && billableOrders.length > 0) {
+        const allPaid = billableOrders.length > 0 && billableOrders.every((o) => o.paymentStatus === 'PAID');
+        if (triggerWhatsAppOnComplete && allPaid) {
           const billOrderNums = billableOrders.map((o) => o.orderNumber);
           const alreadySentBill = await WhatsAppLog.exists({
             status: 'SENT',

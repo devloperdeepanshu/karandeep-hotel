@@ -354,15 +354,22 @@ function AdminOrdersPage() {
       const { data } = await api.patch(`/orders/${orderId}/status`, { status: nextStatus });
       setOrders((prev) => prev.map((o) => (o._id === orderId ? data.order : o)));
       if (nextStatus === 'Completed') {
+        const isPaid = data.order?.paymentStatus === 'PAID';
         if (data.tableCleared && data.order?.tableNumber) {
           setStatusNotice(
-            `Order ${data.order.orderNumber} completed — customer bill sent & Table ${padTableNumber(
-              data.order.tableNumber
-            )} cleared to Available.`
+            isPaid
+              ? `Order ${data.order.orderNumber} completed — Table ${padTableNumber(
+                  data.order.tableNumber
+                )} cleared & WhatsApp bill sent.`
+              : `Order ${data.order.orderNumber} completed & Table ${padTableNumber(
+                  data.order.tableNumber
+                )} cleared. WhatsApp bill sends automatically after payment.`
           );
         } else {
           setStatusNotice(
-            `Order ${data.order?.orderNumber || ''} completed — customer bill sent automatically.`
+            isPaid
+              ? `Order ${data.order?.orderNumber || ''} completed & WhatsApp bill sent.`
+              : `Order ${data.order?.orderNumber || ''} completed. WhatsApp bill sends automatically after payment.`
           );
         }
         setTimeout(() => setStatusNotice(''), 5500);

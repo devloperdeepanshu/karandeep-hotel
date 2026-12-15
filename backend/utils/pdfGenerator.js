@@ -7,18 +7,23 @@ function formatCurrency(amount) {
 }
 
 async function generateTableQrPdf(tables, settings, baseUrl) {
-  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true });
+  const doc = new PDFDocument({ size: 'A4', margin: 30, bufferPages: true });
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));
 
   const sortedTables = [...tables].sort((a, b) => a.tableNumber - b.tableNumber);
   const cardsPerPage = 4; // 2x2 luxury printable table tent cards per A4 page
-  const cardWidth = 250;
-  const cardHeight = 355;
-  const startX = 40;
-  const startY = 42;
-  const gapX = 24;
+  const cardWidth = 256;
+  const cardHeight = 368;
+  const startX = 34;
+  const startY = 36;
+  const gapX = 22;
   const gapY = 24;
+
+  const brandName = settings?.restaurantName || 'KARANDEEP';
+  const tagline = settings?.tagline || 'An Experience Beyond Dining.';
+  const addressLine = settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar';
+  const phonesLine = (settings?.phones || ['01662-270222', '89293-21444']).join('  •  ');
 
   for (let i = 0; i < sortedTables.length; i += 1) {
     if (i > 0 && i % cardsPerPage === 0) {
@@ -31,89 +36,101 @@ async function generateTableQrPdf(tables, settings, baseUrl) {
     const y = startY + row * (cardHeight + gapY);
     const table = sortedTables[i];
 
-    // Outer card border (Deep Burgundy + Champagne Gold double accent)
     doc.save();
-    doc.rect(x, y, cardWidth, cardHeight).fill('#F8F4EC');
-    doc.lineWidth(2).strokeColor('#651C32').rect(x, y, cardWidth, cardHeight).stroke();
-    doc.lineWidth(0.75).strokeColor('#C8A66A').rect(x + 6, y + 6, cardWidth - 12, cardHeight - 12).stroke();
 
-    // Header band
-    doc.rect(x + 6, y + 6, cardWidth - 12, 58).fill('#3B1020');
+    // Soft outer ivory card with royal wine + champagne gold double frame
+    doc.roundedRect(x, y, cardWidth, cardHeight, 14).fill('#F8F4EC');
+    doc.lineWidth(2).strokeColor('#3B1020').roundedRect(x, y, cardWidth, cardHeight, 14).stroke();
+    doc.lineWidth(0.9).strokeColor('#C8A66A').roundedRect(x + 6, y + 6, cardWidth - 12, cardHeight - 12, 10).stroke();
+
+    // Luxury Dark Wine Crown Banner
+    doc.roundedRect(x + 10, y + 10, cardWidth - 20, 62, 8).fill('#3B1020');
     doc
       .fillColor('#C8A66A')
       .font('Helvetica-Bold')
-      .fontSize(15)
-      .text(settings?.restaurantName || 'KARANDEEP', x + 12, y + 18, {
-        width: cardWidth - 24,
+      .fontSize(7)
+      .text('PURE VEG FINE DINING  •  HISAR', x + 14, y + 18, {
+        width: cardWidth - 28,
         align: 'center',
       });
     doc
       .fillColor('#F8F4EC')
-      .font('Helvetica')
-      .fontSize(7.5)
-      .text(settings?.tagline || 'An Experience Beyond Dining.', x + 12, y + 38, {
-        width: cardWidth - 24,
+      .font('Helvetica-Bold')
+      .fontSize(17)
+      .text(brandName, x + 14, y + 29, {
+        width: cardWidth - 28,
+        align: 'center',
+      });
+    doc
+      .fillColor('#C8A66A')
+      .font('Helvetica-Oblique')
+      .fontSize(8)
+      .text(tagline, x + 14, y + 51, {
+        width: cardWidth - 28,
         align: 'center',
       });
 
-    // Table badge
+    // Gold ornament line & diamond below crown
+    const midX = x + cardWidth / 2;
+    doc.lineWidth(0.8).strokeColor('#C8A66A').moveTo(x + 28, y + 81).lineTo(midX - 10, y + 81).stroke();
+    doc.moveTo(midX + 10, y + 81).lineTo(x + cardWidth - 28, y + 81).stroke();
+    doc
+      .polygon([midX, y + 77], [midX + 5, y + 81], [midX, y + 85], [midX - 5, y + 81])
+      .fill('#C8A66A');
+
+    // Table Pill Medallion
     const tableLabel = `TABLE ${String(table.tableNumber).padStart(2, '0')}`;
-    doc.rect(x + 48, y + 76, cardWidth - 96, 28).fill('#651C32');
+    doc.roundedRect(x + 52, y + 91, cardWidth - 104, 28, 14).fill('#651C32');
+    doc.lineWidth(1).strokeColor('#C8A66A').roundedRect(x + 52, y + 91, cardWidth - 104, 28, 14).stroke();
     doc
       .fillColor('#F8F4EC')
       .font('Helvetica-Bold')
       .fontSize(13)
-      .text(tableLabel, x + 48, y + 84, {
-        width: cardWidth - 96,
+      .text(tableLabel, x + 52, y + 99, {
+        width: cardWidth - 104,
         align: 'center',
       });
 
-    // QR Code image
+    // White QR Mat with double Champagne Gold bezel
     const qrBuffer = await generateQrBuffer(table.qrToken, baseUrl);
-    const qrSize = 152;
+    const qrSize = 148;
     const qrX = x + (cardWidth - qrSize) / 2;
-    const qrY = y + 116;
-    doc.lineWidth(1).strokeColor('#C8A66A').rect(qrX - 5, qrY - 5, qrSize + 10, qrSize + 10).stroke();
+    const qrY = y + 130;
+    doc.roundedRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20, 10).fill('#FFFFFF');
+    doc.lineWidth(1.2).strokeColor('#C8A66A').roundedRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20, 10).stroke();
+    doc.lineWidth(0.5).strokeColor('#651C32').roundedRect(qrX - 6, qrY - 6, qrSize + 12, qrSize + 12, 7).stroke();
     doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
 
-    // Scan prompt
+    // 3-Step Strip inside Cream Pill
+    doc.roundedRect(x + 18, y + 294, cardWidth - 36, 36, 8).fill('#EEE5D8');
     doc
-      .fillColor('#24201F')
+      .fillColor('#3B1020')
       .font('Helvetica-Bold')
       .fontSize(9.5)
-      .text('SCAN TO VIEW MENU & ORDER', x + 16, y + 284, {
-        width: cardWidth - 32,
+      .text('SCAN QR TO EXPLORE MENU & ORDER', x + 20, y + 301, {
+        width: cardWidth - 40,
         align: 'center',
       });
     doc
       .fillColor('#651C32')
       .font('Helvetica')
-      .fontSize(8)
-      .text('Instant Table Ordering • Freshly Prepared', x + 16, y + 299, {
-        width: cardWidth - 32,
+      .fontSize(7.5)
+      .text('1. Scan Camera   •   2. Select Dishes   •   3. Fresh Served', x + 20, y + 316, {
+        width: cardWidth - 40,
         align: 'center',
       });
 
-    // Address footer inside card
+    // Address & Contact Footer
     doc
       .fillColor('#5A524F')
       .font('Helvetica')
       .fontSize(6.5)
-      .text(
-        `${settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar'}`,
-        x + 14,
-        y + 322,
-        { width: cardWidth - 28, align: 'center' }
-      );
+      .text(addressLine, x + 16, y + 337, { width: cardWidth - 32, align: 'center', lineBreak: false, ellipsis: true });
     doc
-      .fillColor('#8B7355')
-      .fontSize(6)
-      .text(buildDineInUrl(table.qrToken, baseUrl), x + 14, y + 336, {
-        width: cardWidth - 28,
-        align: 'center',
-        lineBreak: false,
-        ellipsis: true,
-      });
+      .fillColor('#3B1020')
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .text(`Desk: ${phonesLine}`, x + 16, y + 349, { width: cardWidth - 32, align: 'center' });
 
     doc.restore();
   }
@@ -125,140 +142,209 @@ async function generateTableQrPdf(tables, settings, baseUrl) {
 }
 
 async function generateInvoicePdf(order, settings) {
-  const doc = new PDFDocument({ size: 'A4', margin: 42 });
+  const doc = new PDFDocument({ size: 'A4', margin: 40 });
   const chunks = [];
   doc.on('data', (c) => chunks.push(c));
 
-  // Header
-  doc.rect(42, 36, 511, 74).fill('#3B1020');
+  const pageLeft = 36;
+  const pageWidth = 523;
+  const isPaid = order.paymentStatus === 'PAID';
+
+  // Outer Luxury Ivory-Gold Page Border
+  doc.rect(22, 22, 551, 798).lineWidth(1.5).strokeColor('#3B1020').stroke();
+  doc.rect(26, 26, 543, 790).lineWidth(0.6).strokeColor('#C8A66A').stroke();
+
+  // Royal Dark Wine Header Banner
+  doc.roundedRect(pageLeft, 36, pageWidth, 86, 10).fill('#3B1020');
+  doc.rect(pageLeft, 117, pageWidth, 3).fill('#C8A66A');
+
   doc
     .fillColor('#C8A66A')
     .font('Helvetica-Bold')
-    .fontSize(20)
-    .text(settings?.restaurantName || 'KARANDEEP', 56, 48);
-  doc
-    .fillColor('#F8F4EC')
-    .font('Helvetica')
-    .fontSize(9)
-    .text(settings?.tagline || 'An Experience Beyond Dining.', 56, 72)
-    .text(settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar, Haryana', 56, 85);
-
+    .fontSize(7.5)
+    .text('FINE PURE-VEG DINING & HOSPITALITY', pageLeft + 18, 46);
   doc
     .fillColor('#F8F4EC')
     .font('Helvetica-Bold')
-    .fontSize(12)
-    .text(order.taxAmount > 0 ? 'TAX INVOICE' : 'ORDER BILL', 380, 50, { width: 158, align: 'right' });
+    .fontSize(22)
+    .text(settings?.restaurantName || 'KARANDEEP', pageLeft + 18, 57);
   doc
+    .fillColor('#EEE5D8')
+    .font('Helvetica-Oblique')
+    .fontSize(8.5)
+    .text(settings?.tagline || 'An Experience Beyond Dining.', pageLeft + 18, 83);
+  doc
+    .fillColor('#C8A66A')
     .font('Helvetica')
-    .fontSize(9)
-    .text(`Ph: ${(settings?.phones || ['01662-270222', '89293-21444']).join(', ')}`, 340, 68, {
-      width: 198,
+    .fontSize(8)
+    .text(
+      settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar, Haryana',
+      pageLeft + 18,
+      97
+    );
+
+  // Right Side Invoice Badge & Phones
+  doc.roundedRect(pageLeft + pageWidth - 156, 46, 140, 22, 11).fill('#651C32');
+  doc.lineWidth(0.75).strokeColor('#C8A66A').roundedRect(pageLeft + pageWidth - 156, 46, 140, 22, 11).stroke();
+  doc
+    .fillColor('#C8A66A')
+    .font('Helvetica-Bold')
+    .fontSize(10)
+    .text(order.taxAmount > 0 ? 'TAX INVOICE' : 'OFFICIAL BILL', pageLeft + pageWidth - 156, 52, {
+      width: 140,
+      align: 'center',
+    });
+
+  doc
+    .fillColor('#F8F4EC')
+    .font('Helvetica')
+    .fontSize(8)
+    .text(`Ph: ${(settings?.phones || ['01662-270222', '89293-21444']).join(', ')}`, pageLeft + pageWidth - 210, 76, {
+      width: 194,
       align: 'right',
     });
   if (settings?.gstNumber) {
-    doc.text(`GSTIN: ${settings.gstNumber}`, 340, 82, { width: 198, align: 'right' });
+    doc.text(`GSTIN: ${settings.gstNumber}`, pageLeft + pageWidth - 210, 90, {
+      width: 194,
+      align: 'right',
+    });
   }
 
-  // Invoice & Customer Metadata
-  let y = 128;
-  doc.fillColor('#24201F').font('Helvetica-Bold').fontSize(10);
-  doc.text(`Order No: ${order.orderNumber}`, 42, y);
-  doc.text(
-    `Type: ${order.orderType === 'DINE_IN' ? `DINE-IN (Table ${String(order.tableNumber || '').padStart(2, '0')})` : 'HOME DELIVERY'}`,
-    320,
-    y,
-    { width: 233, align: 'right' }
-  );
+  // Metadata + Guest Card Box
+  let y = 136;
+  const addressText =
+    order.orderType === 'HOME_DELIVERY' && order.customerInfo?.address
+      ? `Address: ${order.customerInfo.address}`
+      : '';
+  const guestCardHeight = addressText ? 84 : 66;
 
-  y += 16;
-  doc.font('Helvetica').fontSize(9);
-  doc.text(`Date: ${new Date(order.createdAt).toLocaleString('en-IN')}`, 42, y);
-  doc.text(`Status: ${order.status} | Payment: ${order.paymentMethod} (${order.paymentStatus})`, 260, y, {
-    width: 293,
+  doc.roundedRect(pageLeft, y, pageWidth, guestCardHeight, 8).fill('#F8F4EC');
+  doc.lineWidth(0.75).strokeColor('#C8A66A').roundedRect(pageLeft, y, pageWidth, guestCardHeight, 8).stroke();
+
+  const orderModeStr =
+    order.orderType === 'DINE_IN'
+      ? `DINE-IN  •  TABLE ${String(order.tableNumber || '').padStart(2, '0')}`
+      : 'HOME DELIVERY';
+
+  doc.fillColor('#3B1020').font('Helvetica-Bold').fontSize(10.5);
+  doc.text(`Order No: ${order.orderNumber}`, pageLeft + 14, y + 11, { width: 260 });
+  doc.text(orderModeStr, pageLeft + 270, y + 11, { width: 239, align: 'right' });
+
+  doc.fillColor('#24201F').font('Helvetica').fontSize(8.5);
+  doc.text(`Date: ${new Date(order.createdAt).toLocaleString('en-IN')}`, pageLeft + 14, y + 27);
+  doc.text(`Payment: ${order.paymentMethod || 'CASH'} (${order.paymentStatus || 'PENDING'})`, pageLeft + 270, y + 27, {
+    width: 239,
     align: 'right',
   });
 
-  y += 18;
-  doc.lineWidth(0.5).strokeColor('#C8A66A').moveTo(42, y).lineTo(553, y).stroke();
-  y += 10;
+  doc.lineWidth(0.5).strokeColor('#DFD2BF').moveTo(pageLeft + 14, y + 42).lineTo(pageLeft + pageWidth - 14, y + 42).stroke();
 
-  doc.font('Helvetica-Bold').fontSize(9.5).text('Guest / Delivery Details', 42, y);
-  y += 14;
-  doc.font('Helvetica').fontSize(9);
-  doc.text(`Name: ${order.customerInfo?.name || 'Guest'}`, 42, y);
+  doc.fillColor('#651C32').font('Helvetica-Bold').fontSize(8.5);
+  doc.text(`Guest: ${order.customerInfo?.name || 'KaranDeep Guest'}`, pageLeft + 14, y + 48, { width: 260 });
   if (order.customerInfo?.phone) {
-    doc.text(`Mobile: ${order.customerInfo.phone}`, 280, y);
+    doc.text(`Mobile: ${order.customerInfo.phone}`, pageLeft + 270, y + 48, { width: 239, align: 'right' });
   }
-  if (order.orderType === 'HOME_DELIVERY' && order.customerInfo?.address) {
-    y += 14;
-    doc.text(`Address: ${order.customerInfo.address}`, 42, y, { width: 511 });
+  if (addressText) {
+    doc.fillColor('#24201F').font('Helvetica').fontSize(8);
+    doc.text(addressText, pageLeft + 14, y + 63, { width: pageWidth - 28, lineBreak: false, ellipsis: true });
   }
 
-  y += 24;
-  // Table header
-  doc.rect(42, y, 511, 22).fill('#651C32');
+  y += guestCardHeight + 16;
+
+  // Table Header
+  doc.roundedRect(pageLeft, y, pageWidth, 24, 6).fill('#651C32');
   doc.fillColor('#F8F4EC').font('Helvetica-Bold').fontSize(9);
-  doc.text('#', 50, y + 6, { width: 24 });
-  doc.text('Item', 78, y + 6, { width: 245 });
-  doc.text('Rate', 330, y + 6, { width: 65, align: 'right' });
-  doc.text('Qty', 405, y + 6, { width: 45, align: 'right' });
-  doc.text('Amount', 460, y + 6, { width: 85, align: 'right' });
+  doc.text('#', pageLeft + 10, y + 7, { width: 24 });
+  doc.text('Dish / Item Description', pageLeft + 36, y + 7, { width: 255 });
+  doc.text('Rate', pageLeft + 298, y + 7, { width: 65, align: 'right' });
+  doc.text('Qty', pageLeft + 370, y + 7, { width: 42, align: 'right' });
+  doc.text('Amount', pageLeft + 420, y + 7, { width: 91, align: 'right' });
 
   y += 28;
-  doc.fillColor('#24201F').font('Helvetica').fontSize(9);
-
-  order.items.forEach((item, idx) => {
-    if (y > 720) {
+  (order.items || []).forEach((item, idx) => {
+    if (y > 685) {
       doc.addPage();
-      y = 48;
+      doc.rect(22, 22, 551, 798).lineWidth(1.5).strokeColor('#3B1020').stroke();
+      doc.rect(26, 26, 543, 790).lineWidth(0.6).strokeColor('#C8A66A').stroke();
+      y = 44;
+    }
+    if (idx % 2 === 0) {
+      doc.rect(pageLeft, y - 2, pageWidth, 20).fill('#FBF8F2');
     }
     const label = item.variantLabel ? `${item.nameSnapshot} (${item.variantLabel})` : item.nameSnapshot;
-    doc.text(String(idx + 1), 50, y, { width: 24 });
-    doc.text(label, 78, y, { width: 245 });
-    doc.text(formatCurrency(item.priceSnapshot), 330, y, { width: 65, align: 'right' });
-    doc.text(String(item.quantity), 405, y, { width: 45, align: 'right' });
-    doc.text(formatCurrency(item.lineTotal), 460, y, { width: 85, align: 'right' });
-    y += 18;
-    doc.lineWidth(0.3).strokeColor('#E5DDD0').moveTo(42, y - 3).lineTo(553, y - 3).stroke();
+    doc.fillColor('#24201F').font('Helvetica').fontSize(9);
+    doc.text(String(idx + 1), pageLeft + 10, y + 3, { width: 24 });
+    doc.font('Helvetica-Bold').text(label, pageLeft + 36, y + 3, { width: 255, lineBreak: false, ellipsis: true });
+    doc.font('Helvetica').text(formatCurrency(item.priceSnapshot), pageLeft + 298, y + 3, { width: 65, align: 'right' });
+    doc.text(String(item.quantity), pageLeft + 370, y + 3, { width: 42, align: 'right' });
+    doc.font('Helvetica-Bold').text(formatCurrency(item.lineTotal), pageLeft + 420, y + 3, { width: 91, align: 'right' });
+    y += 20;
+    doc.lineWidth(0.35).strokeColor('#EADFD0').moveTo(pageLeft, y).lineTo(pageLeft + pageWidth, y).stroke();
   });
 
-  y += 10;
-  const summaryX = 350;
-  doc.font('Helvetica').fontSize(9.5);
-  doc.text('Subtotal:', summaryX, y, { width: 100 });
-  doc.text(formatCurrency(order.subtotal), 460, y, { width: 85, align: 'right' });
+  y += 16;
+
+  // Paid Stamp on left + Summary Box on right
+  if (isPaid) {
+    doc.save();
+    doc.roundedRect(pageLeft + 14, y + 8, 128, 32, 8).lineWidth(1.5).strokeColor('#15803D').stroke();
+    doc.fillColor('#15803D').font('Helvetica-Bold').fontSize(11).text('PAID & SETTLED', pageLeft + 14, y + 19, {
+      width: 128,
+      align: 'center',
+    });
+    doc.restore();
+  }
+
+  const summaryX = pageLeft + 275;
+  const summaryWidth = pageWidth - 275;
+
+  doc.fillColor('#24201F').font('Helvetica').fontSize(9.5);
+  doc.text('Subtotal:', summaryX + 10, y, { width: 115 });
+  doc.text(formatCurrency(order.subtotal), summaryX + 130, y, { width: 108, align: 'right' });
 
   if (order.discountAmount > 0) {
     y += 16;
-    doc.text('Discount:', summaryX, y, { width: 100 });
-    doc.text(`-${formatCurrency(order.discountAmount)}`, 460, y, { width: 85, align: 'right' });
+    doc.fillColor('#15803D');
+    doc.text('Discount:', summaryX + 10, y, { width: 115 });
+    doc.text(`-${formatCurrency(order.discountAmount)}`, summaryX + 130, y, { width: 108, align: 'right' });
+    doc.fillColor('#24201F');
   }
 
   if (order.deliveryCharge > 0) {
     y += 16;
-    doc.text('Delivery Charge:', summaryX, y, { width: 100 });
-    doc.text(formatCurrency(order.deliveryCharge), 460, y, { width: 85, align: 'right' });
+    doc.text('Delivery Charge:', summaryX + 10, y, { width: 115 });
+    doc.text(formatCurrency(order.deliveryCharge), summaryX + 130, y, { width: 108, align: 'right' });
   }
 
   if (order.taxAmount > 0) {
     y += 16;
-    doc.text(`GST (${order.taxRate}%):`, summaryX, y, { width: 100 });
-    doc.text(formatCurrency(order.taxAmount), 460, y, { width: 85, align: 'right' });
+    doc.text(`GST (${order.taxRate}%):`, summaryX + 10, y, { width: 115 });
+    doc.text(formatCurrency(order.taxAmount), summaryX + 130, y, { width: 108, align: 'right' });
   }
 
-  y += 20;
-  doc.rect(summaryX - 8, y - 4, 211, 24).fill('#EEE5D8');
-  doc.fillColor('#3B1020').font('Helvetica-Bold').fontSize(11);
-  doc.text('Grand Total:', summaryX, y + 2, { width: 100 });
-  doc.text(formatCurrency(order.grandTotal), 460, y + 2, { width: 85, align: 'right' });
+  y += 22;
+  doc.roundedRect(summaryX, y - 5, summaryWidth, 28, 7).fill('#3B1020');
+  doc.fillColor('#C8A66A').font('Helvetica-Bold').fontSize(11);
+  doc.text(isPaid ? 'Total Paid:' : 'Grand Total:', summaryX + 12, y + 4, { width: 115 });
+  doc.fillColor('#F8F4EC').text(formatCurrency(order.grandTotal), summaryX + 130, y + 4, { width: 108, align: 'right' });
 
-  y += 46;
+  // Luxury Footer Callout
+  const footerY = Math.max(y + 52, 742);
+  doc.lineWidth(0.75).strokeColor('#C8A66A').moveTo(pageLeft + 40, footerY).lineTo(pageLeft + pageWidth - 40, footerY).stroke();
   doc
-    .fillColor('#5A524F')
+    .fillColor('#3B1020')
+    .font('Helvetica-Bold')
+    .fontSize(9.5)
+    .text(settings?.invoiceFooterNote || 'Thank you for dining with KaranDeep — Hisar!', pageLeft, footerY + 10, {
+      width: pageWidth,
+      align: 'center',
+    });
+  doc
+    .fillColor('#651C32')
     .font('Helvetica')
-    .fontSize(8.5)
-    .text(settings?.invoiceFooterNote || 'Thank you for dining with KaranDeep.', 42, y, {
-      width: 511,
+    .fontSize(7.5)
+    .text('We look forward to welcoming you again soon.', pageLeft, footerY + 25, {
+      width: pageWidth,
       align: 'center',
     });
 

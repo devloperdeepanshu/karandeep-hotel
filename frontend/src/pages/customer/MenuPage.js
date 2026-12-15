@@ -44,7 +44,7 @@ function MenuPage({ onOpenCart, embedded = false }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyPopular, setOnlyPopular] = useState(false);
 
-  const { qtyByKey, totalQuantity, subtotal, addItem } = useCart();
+  const { qtyByKey, totalQuantity, addItem } = useCart();
   const { mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
 
@@ -366,7 +366,9 @@ function MenuPage({ onOpenCart, embedded = false }) {
                       ? `Table ${padTableNumber(tableInfo.tableNumber)}`
                       : 'Home Delivery'}
                   </span>
-                  <span className="block text-sm font-extrabold">{formatINR(subtotal)}</span>
+                  <span className="block text-sm font-extrabold">
+                    {totalQuantity} {totalQuantity === 1 ? 'dish' : 'dishes'} selected
+                  </span>
                 </span>
               </span>
               <span className="flex items-center gap-1.5 text-gold text-sm font-extrabold shrink-0">

@@ -6,7 +6,7 @@ import { useOrderingMode } from '../../context/OrderingModeContext';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import MenuPage from './MenuPage';
 import WelcomeArch from '../../components/customer/WelcomeArch';
-import { formatINR, formatTimeOnly, padTableNumber } from '../../utils/format';
+import { formatTimeOnly, padTableNumber } from '../../utils/format';
 
 function DineInPage({ onOpenCart }) {
   const [searchParams] = useSearchParams();
@@ -150,11 +150,11 @@ function DineInPage({ onOpenCart }) {
                   <span>Active Table Session</span>
                   <span>{activeSession.status}</span>
                 </div>
-                <p className="text-3xl font-extrabold text-ivory">
-                  {formatINR(activeSession.totalAmount)}
+                <p className="text-2xl font-serif font-bold text-ivory">
+                  {sessionOrders.length} {sessionOrders.length === 1 ? 'Active Order' : 'Active Orders'}
                 </p>
                 <p className="text-xs text-ivory/80 mt-0.5">
-                  {sessionOrders.length} {sessionOrders.length === 1 ? 'order' : 'orders'} placed so far
+                  Final bill will be shared at the counter
                 </p>
                 <button
                   type="button"
@@ -193,10 +193,10 @@ function DineInPage({ onOpenCart }) {
                     <div>
                       <p className="text-xs font-extrabold text-gold">{ord.orderNumber}</p>
                       <p className="text-xs text-ivory/90 mt-0.5">
-                        {ord.items.length} items • {formatINR(ord.grandTotal)}
+                        {ord.items.length} {ord.items.length === 1 ? 'dish' : 'dishes'} • {ord.status}
                       </p>
                       <p className="text-[11px] text-ivory/70 mt-0.5">
-                        {formatTimeOnly(ord.createdAt)} • <strong className="text-ivory">{ord.status}</strong>
+                        {formatTimeOnly(ord.createdAt)} • Tap to track live
                       </p>
                     </div>
                     <ArrowRight className="w-4 h-4 text-gold" />

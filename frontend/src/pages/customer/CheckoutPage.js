@@ -14,7 +14,7 @@ import { useCart } from '../../context/CartContext';
 import { useOrderingMode } from '../../context/OrderingModeContext';
 import { useSettings } from '../../context/SettingsContext';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
-import { formatINR, padTableNumber } from '../../utils/format';
+import { padTableNumber } from '../../utils/format';
 
 function createIdempotencyKey() {
   if (window.crypto && window.crypto.randomUUID) {
@@ -24,7 +24,7 @@ function createIdempotencyKey() {
 }
 
 function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
+  const { items, clearCart } = useCart();
   const { mode, tableToken, tableInfo, refreshTableSession } = useOrderingMode();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -45,12 +45,6 @@ function CheckoutPage() {
   const idempotencyKey = useMemo(() => createIdempotencyKey(), []);
 
   const freeThreshold = Number(settings.freeDeliveryThreshold ?? 500);
-  const deliveryCharge = isDineIn
-    ? 0
-    : subtotal >= freeThreshold
-    ? 0
-    : Number(settings.deliveryCharge ?? 40);
-  const grandTotal = Math.round((subtotal + deliveryCharge) * 100) / 100;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -386,7 +380,7 @@ function CheckoutPage() {
               <span>
                 {submitting
                   ? 'Order bhej rahe hain...'
-                  : `Place Order • ${formatINR(grandTotal)}`}
+                  : 'Confirm & Place Order'}
               </span>
             </button>
           </form>
@@ -399,7 +393,7 @@ function CheckoutPage() {
 
               <div className="space-y-3 max-h-64 lg:max-h-80 overflow-y-auto pr-1">
                 {items.map((item) => (
-                  <div key={item.key} className="flex justify-between gap-3 text-sm border-b border-cream pb-2.5">
+                  <div key={item.key} className="flex justify-between items-center gap-3 text-sm border-b border-cream pb-2.5">
                     <div>
                       <p className="font-bold text-charcoal">
                         {item.name}
@@ -407,42 +401,28 @@ function CheckoutPage() {
                           <span className="text-xs text-burgundy"> ({item.variantLabel})</span>
                         )}
                       </p>
-                      <p className="text-xs text-charcoal/65">
-                        {formatINR(item.price)} × {item.quantity}
-                      </p>
                       {item.cookingInstructions && (
                         <p className="text-[11px] italic text-burgundy mt-0.5">
                           Note: {item.cookingInstructions}
                         </p>
                       )}
                     </div>
-                    <span className="font-extrabold text-charcoal shrink-0">
-                      {formatINR(item.price * item.quantity)}
+                    <span className="px-3 py-1 rounded-full bg-cream text-wine text-xs font-extrabold shrink-0">
+                      Qty: {item.quantity}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="space-y-2 text-sm pt-2 border-t border-cream">
-                <div className="flex justify-between text-charcoal/80">
-                  <span>Item Subtotal</span>
-                  <span className="font-semibold">{formatINR(subtotal)}</span>
-                </div>
-                {!isDineIn && (
-                  <div className="flex justify-between text-charcoal/80">
-                    <span>
-                      Delivery Fee{' '}
-                      {subtotal >= freeThreshold && (
-                        <span className="text-xs text-emerald-700 font-bold">(Free ≥ ₹{freeThreshold})</span>
-                      )}
-                    </span>
-                    <span className="font-semibold">{deliveryCharge === 0 ? 'FREE' : formatINR(deliveryCharge)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-lg font-extrabold text-wine pt-3 border-t border-gold/30">
-                  <span>Total Payable</span>
-                  <span>{formatINR(grandTotal)}</span>
-                </div>
+              <div className="rounded-2xl bg-cream/70 border border-gold/35 p-4 space-y-1.5 text-xs text-charcoal/85">
+                <p className="font-extrabold text-wine text-sm">
+                  {isDineIn ? 'Bill Settled at Counter' : 'Final Bill on Confirmation / Delivery'}
+                </p>
+                <p className="leading-relaxed">
+                  {isDineIn
+                    ? 'Your payable amount will be shared at the counter after your meal. Your official PDF bill arrives on WhatsApp once payment is completed.'
+                    : `Free delivery on orders ₹${freeThreshold}+. Final payable amount will be confirmed at the counter / doorstep and sent on WhatsApp after payment.`}
+                </p>
               </div>
 
               <div className="bg-ivory rounded-2xl border border-gold/25 p-3.5 flex items-center gap-2.5 text-xs text-charcoal/75">

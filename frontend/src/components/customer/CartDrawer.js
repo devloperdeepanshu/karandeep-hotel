@@ -5,22 +5,17 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useCart } from '../../context/CartContext';
 import { useOrderingMode } from '../../context/OrderingModeContext';
 import { useSettings } from '../../context/SettingsContext';
-import { formatINR, padTableNumber } from '../../utils/format';
+import { padTableNumber } from '../../utils/format';
 
 function CartDrawer({ isOpen, onClose }) {
-  const { items, subtotal, updateQuantity, updateInstructions, removeItem, clearCart } = useCart();
+  const { items, updateQuantity, updateInstructions, removeItem, clearCart } = useCart();
   const { mode, tableInfo } = useOrderingMode();
   const { settings } = useSettings();
   const [confirmClear, setConfirmClear] = useState(false);
   const navigate = useNavigate();
 
+  const totalDishes = items.reduce((sum, it) => sum + (it.quantity || 0), 0);
   const freeThreshold = Number(settings.freeDeliveryThreshold || 500);
-  const deliveryFee =
-    mode === 'HOME_DELIVERY' && subtotal > 0 && subtotal < freeThreshold
-      ? Number(settings.deliveryCharge || 40)
-      : 0;
-  const remainingForFree = Math.max(0, freeThreshold - subtotal);
-  const estimatedTotal = Math.round((subtotal + deliveryFee) * 100) / 100;
 
   function handleCheckout() {
     onClose();
@@ -75,17 +70,8 @@ function CartDrawer({ isOpen, onClose }) {
             </div>
 
             {mode === 'HOME_DELIVERY' && items.length > 0 && (
-              <div className="bg-cream px-5 py-2.5 border-b border-gold/20 text-xs font-semibold">
-                {remainingForFree > 0 ? (
-                  <p className="text-wine">
-                    Add <strong>{formatINR(remainingForFree)}</strong> more for{' '}
-                    <span className="text-burgundy underline">Free Home Delivery!</span>
-                  </p>
-                ) : (
-                  <p className="text-emerald-800">
-                    🎉 Free Home Delivery unlocked (Order ≥ {formatINR(freeThreshold)})
-                  </p>
-                )}
+              <div className="bg-cream px-5 py-2.5 border-b border-gold/20 text-xs font-semibold text-wine">
+                Free Home Delivery available on orders ₹{freeThreshold}+ • Final bill shared on confirmation.
               </div>
             )}
 
@@ -132,9 +118,8 @@ function CartDrawer({ isOpen, onClose }) {
                             </span>
                           )}
                         </h4>
-                        <p className="text-xs text-charcoal/65 mt-0.5">
-                          {formatINR(item.price)} × {item.quantity} ={' '}
-                          <strong className="text-wine">{formatINR(item.price * item.quantity)}</strong>
+                        <p className="text-xs text-charcoal/65 mt-0.5 font-semibold">
+                          Quantity: <strong className="text-wine">{item.quantity}</strong>
                         </p>
                       </div>
 
@@ -184,21 +169,14 @@ function CartDrawer({ isOpen, onClose }) {
 
             {items.length > 0 && (
               <div className="border-t border-gold/25 bg-cream p-5 space-y-3">
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between text-charcoal/80">
-                    <span>Subtotal</span>
-                    <span className="font-semibold">{formatINR(subtotal)}</span>
+                <div className="rounded-2xl bg-white/80 border border-gold/30 px-4 py-3 text-xs space-y-1">
+                  <div className="flex justify-between font-extrabold text-wine text-sm">
+                    <span>Selected Dishes</span>
+                    <span>{totalDishes} {totalDishes === 1 ? 'Item' : 'Items'}</span>
                   </div>
-                  {mode === 'HOME_DELIVERY' && (
-                    <div className="flex justify-between text-charcoal/80">
-                      <span>Delivery Fee</span>
-                      <span className="font-semibold">{deliveryFee === 0 ? 'FREE' : formatINR(deliveryFee)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between font-extrabold text-wine text-base pt-2 border-t border-gold/30">
-                    <span>Estimated Total</span>
-                    <span>{formatINR(estimatedTotal)}</span>
-                  </div>
+                  <p className="text-charcoal/75 leading-relaxed">
+                    Final payable bill will be shared at the counter (and on WhatsApp once payment is completed).
+                  </p>
                 </div>
 
                 {!confirmClear ? (

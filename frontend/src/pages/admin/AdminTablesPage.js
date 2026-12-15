@@ -13,6 +13,7 @@ import {
   X,
   FileDown,
   ExternalLink,
+  Users,
 } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -20,11 +21,19 @@ import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, formatDateTime, padTableNumber } from '../../utils/format';
 
 const TABLE_STATUS_STYLES = {
-  Available: 'bg-emerald-100 text-emerald-900 border-emerald-400',
-  Occupied: 'bg-blue-100 text-blue-900 border-blue-400',
-  'Order Pending': 'bg-amber-100 text-amber-900 border-amber-400',
-  'Order Preparing': 'bg-orange-100 text-orange-900 border-orange-400',
+  Available: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+  Occupied: 'bg-blue-50 text-blue-900 border-blue-300',
+  'Order Pending': 'bg-amber-50 text-amber-950 border-amber-300',
+  'Order Preparing': 'bg-orange-50 text-orange-950 border-orange-300',
   'Bill Requested': 'bg-burgundy text-ivory border-burgundy',
+};
+
+const TABLE_STATUS_DOT = {
+  Available: 'bg-emerald-600',
+  Occupied: 'bg-blue-600',
+  'Order Pending': 'bg-amber-600',
+  'Order Preparing': 'bg-orange-600',
+  'Bill Requested': 'bg-gold',
 };
 
 function AdminTablesPage() {
@@ -231,73 +240,94 @@ function AdminTablesPage() {
         </div>
       </div>
 
-      {/* Tables Visual Grid */}
+      {/* Tables Visual Grid — Luxury Architectural Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {tables.map((table) => {
           const sess = table.currentSession;
           const activeOrders = sess?.orders || [];
+          const paddedNum = padTableNumber(table.tableNumber);
           return (
             <div
               key={table._id}
-              className={`bg-white rounded-3xl border-2 p-5 shadow-sm flex flex-col justify-between ${
+              className={`bg-white rounded-3xl border-2 overflow-hidden shadow-sm flex flex-col justify-between transition-colors ${
                 !table.isActive
                   ? 'border-charcoal/20 opacity-65'
                   : sess
-                  ? 'border-burgundy'
-                  : 'border-gold/40'
+                  ? 'border-burgundy shadow-card'
+                  : 'border-gold/45 hover:border-gold'
               }`}
             >
               <div>
-                <div className="flex items-start justify-between gap-2 pb-3 border-b border-cream">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="font-serif text-2xl font-bold text-wine">
-                        {table.displayName || `Table ${padTableNumber(table.tableNumber)}`}
-                      </h2>
-                      {!table.isActive && (
-                        <span className="text-[10px] uppercase bg-charcoal/15 px-2 py-0.5 font-semibold">
-                          Inactive
-                        </span>
-                      )}
+                {/* Top Wine + Gold Crest Strip */}
+                <div className="bg-wine text-ivory px-5 py-4 flex items-center justify-between gap-3 border-b-2 border-gold/50">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="w-12 h-14 shrink-0 flex items-end justify-center pb-2 border border-gold/80 bg-burgundy/75 shadow-sm"
+                      style={{ borderRadius: '9999px 9999px 8px 8px' }}
+                    >
+                      <span className="font-serif text-xl font-bold text-gold leading-none">
+                        {paddedNum}
+                      </span>
                     </div>
-                    <p className="text-xs text-charcoal/65">
-                      Seats: {table.seatingCapacity} • QR v{table.qrVersion || 1}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="font-serif text-xl font-bold text-ivory truncate">
+                          {table.displayName || `Table ${paddedNum}`}
+                        </h2>
+                        {!table.isActive && (
+                          <span className="text-[10px] rounded-full bg-white/15 text-ivory/80 px-2 py-0.5 font-bold">
+                            Paused
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gold/90 flex items-center gap-2 mt-0.5 font-semibold">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="w-3 h-3" /> {table.seatingCapacity} Seats
+                        </span>
+                        <span>•</span>
+                        <span>QR v{table.qrVersion || 1}</span>
+                      </p>
+                    </div>
                   </div>
 
                   <span
-                    className={`px-2.5 py-1 text-[11px] font-bold uppercase border ${
-                      TABLE_STATUS_STYLES[table.status] || 'bg-cream text-charcoal'
+                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold border inline-flex items-center gap-1.5 shrink-0 ${
+                      TABLE_STATUS_STYLES[table.status] || 'bg-cream text-charcoal border-gold/40'
                     }`}
                   >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        TABLE_STATUS_DOT[table.status] || 'bg-charcoal'
+                      }`}
+                    />
                     {table.status}
                   </span>
                 </div>
 
                 {/* Current Session Overview */}
-                <div className="py-4">
+                <div className="p-5">
                   {sess ? (
-                    <div className="bg-ivory border border-gold/40 p-3.5 space-y-2">
+                    <div className="rounded-2xl bg-ivory border border-gold/40 p-4 space-y-2.5">
                       <div className="flex justify-between items-center text-xs">
-                        <span className="uppercase tracking-wider font-semibold text-burgundy">
-                          Session {sess.sessionCode}
+                        <span className="font-extrabold text-burgundy">
+                          {sess.sessionCode}
                         </span>
-                        <span className="font-bold text-wine text-base">
+                        <span className="font-extrabold text-wine text-base">
                           {formatINR(sess.totalAmount)}
                         </span>
                       </div>
-                      <p className="text-xs text-charcoal/75">
+                      <p className="text-xs text-charcoal/75 font-semibold">
                         {activeOrders.length} active {activeOrders.length === 1 ? 'order' : 'orders'} •{' '}
-                        Payment: <strong>{sess.paymentStatus}</strong>
+                        Payment: <strong className="text-wine">{sess.paymentStatus}</strong>
                       </p>
-                      <div className="space-y-1 max-h-24 overflow-y-auto pt-1">
+                      <div className="space-y-1.5 max-h-24 overflow-y-auto pt-0.5">
                         {activeOrders.map((ord) => (
                           <div
                             key={ord._id}
-                            className="flex justify-between text-[11px] bg-white px-2 py-1 border border-cream"
+                            className="flex justify-between items-center text-[11px] bg-white rounded-xl px-3 py-1.5 border border-cream"
                           >
-                            <span className="font-medium">{ord.orderNumber}</span>
-                            <span className="text-burgundy font-semibold">
+                            <span className="font-bold text-charcoal">{ord.orderNumber}</span>
+                            <span className="text-burgundy font-extrabold">
                               {ord.status} • {formatINR(ord.grandTotal)}
                             </span>
                           </div>
@@ -309,26 +339,30 @@ function AdminTablesPage() {
                           setCloseSessionModal(table);
                           setClosePayMethod('CASH');
                         }}
-                        className="mt-2 w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs uppercase tracking-wider font-bold flex items-center justify-center gap-1.5"
+                        className="mt-1 w-full py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Settle &amp; Close Session
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Settle &amp; Clear Table
                       </button>
                     </div>
                   ) : (
-                    <div className="bg-cream/50 border border-gold/20 p-4 text-center text-xs text-charcoal/65">
-                      Table is currently available. Guests can scan the table QR to begin ordering.
+                    <div className="rounded-2xl bg-ivory/75 border border-gold/25 p-5 text-center space-y-1.5">
+                      <QrCode className="w-7 h-7 text-gold mx-auto" />
+                      <p className="text-xs font-bold text-wine">Ready for Next Guests</p>
+                      <p className="text-[11px] text-charcoal/65 leading-relaxed">
+                        Permanent Table {paddedNum} QR active. Scanning starts a clean session automatically.
+                      </p>
                     </div>
                   )}
                 </div>
               </div>
 
               {/* Action Controls */}
-              <div className="pt-3 border-t border-gold/20 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-5 pb-4 pt-3 border-t border-cream flex flex-wrap items-center justify-between gap-2 bg-ivory/35">
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={() => openQrPreview(table)}
-                    className="px-3 py-1.5 rounded-full bg-wine text-gold text-[11px] font-bold inline-flex items-center gap-1 hover:bg-burgundy"
+                    className="px-3.5 py-1.5 rounded-full bg-wine text-gold text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-burgundy transition-colors"
                   >
                     <Eye className="w-3.5 h-3.5" /> Preview QR
                   </button>
@@ -337,17 +371,17 @@ function AdminTablesPage() {
                     onClick={() =>
                       downloadBlob(
                         `/tables/${table._id}/qr-image`,
-                        `KaranDeep-Table-${padTableNumber(table.tableNumber)}-QR.png`
+                        `KaranDeep-Table-${paddedNum}-QR.png`
                       )
                     }
-                    className="px-2.5 py-1.5 border border-gold/60 text-wine text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream"
+                    className="px-3 py-1.5 rounded-full border border-gold/60 bg-white text-wine text-xs font-bold inline-flex items-center gap-1 hover:bg-cream"
                   >
                     <Download className="w-3.5 h-3.5" /> PNG
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRegenerateQr(table)}
-                    className="p-1.5 border border-gold/50 text-charcoal/75 hover:text-burgundy"
+                    className="p-2 rounded-full border border-gold/45 bg-white text-charcoal/75 hover:text-burgundy hover:bg-cream"
                     title="Regenerate QR Token"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -358,7 +392,7 @@ function AdminTablesPage() {
                   <button
                     type="button"
                     onClick={() => handleViewHistory(table)}
-                    className="p-1.5 border border-gold/40 text-wine hover:bg-cream"
+                    className="p-2 rounded-full border border-gold/40 bg-white text-wine hover:bg-cream"
                     title="Table Order History"
                   >
                     <History className="w-3.5 h-3.5" />
@@ -374,7 +408,7 @@ function AdminTablesPage() {
                       });
                       setShowAddModal(true);
                     }}
-                    className="p-1.5 border border-gold/40 text-wine hover:bg-cream"
+                    className="p-2 rounded-full border border-gold/40 bg-white text-wine hover:bg-cream"
                     title="Edit Table"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -382,10 +416,10 @@ function AdminTablesPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleActive(table)}
-                    className={`p-1.5 border ${
+                    className={`p-2 rounded-full border bg-white ${
                       table.isActive
-                        ? 'border-emerald-400 text-emerald-700'
-                        : 'border-charcoal/30 text-charcoal/50'
+                        ? 'border-emerald-400 text-emerald-700 hover:bg-emerald-50'
+                        : 'border-charcoal/30 text-charcoal/50 hover:bg-cream'
                     }`}
                     title={table.isActive ? 'Deactivate Table' : 'Activate Table'}
                   >
@@ -394,7 +428,7 @@ function AdminTablesPage() {
                   <button
                     type="button"
                     onClick={() => handleDeleteTable(table)}
-                    className="p-1.5 border border-red-200 text-red-700 hover:bg-red-50"
+                    className="p-2 rounded-full border border-red-200 bg-white text-red-700 hover:bg-red-50"
                     title="Delete Table"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -411,13 +445,13 @@ function AdminTablesPage() {
         <div className="fixed inset-0 z-50 bg-charcoal/60 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveTable}
-            className="bg-white border-2 border-gold max-w-md w-full p-6 space-y-4 shadow-2xl"
+            className="bg-white rounded-3xl border-2 border-gold max-w-md w-full p-6 space-y-4 shadow-2xl"
           >
-            <h3 className="font-serif text-2xl text-wine">
+            <h3 className="font-serif text-2xl font-bold text-wine">
               {editTable ? `Edit Table ${padTableNumber(editTable.tableNumber)}` : 'Add Dining Table'}
             </h3>
             <div>
-              <label className="block text-xs uppercase font-semibold text-charcoal/70 mb-1">
+              <label className="block text-xs font-bold text-charcoal/70 mb-1">
                 Table Number *
               </label>
               <input
@@ -426,11 +460,11 @@ function AdminTablesPage() {
                 required
                 value={formState.tableNumber}
                 onChange={(e) => setFormState({ ...formState, tableNumber: e.target.value })}
-                className="w-full px-3 py-2 border border-gold/50 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gold/50 text-sm focus:outline-none focus:border-burgundy"
               />
             </div>
             <div>
-              <label className="block text-xs uppercase font-semibold text-charcoal/70 mb-1">
+              <label className="block text-xs font-bold text-charcoal/70 mb-1">
                 Display Name
               </label>
               <input
@@ -438,11 +472,11 @@ function AdminTablesPage() {
                 required
                 value={formState.displayName}
                 onChange={(e) => setFormState({ ...formState, displayName: e.target.value })}
-                className="w-full px-3 py-2 border border-gold/50 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gold/50 text-sm focus:outline-none focus:border-burgundy"
               />
             </div>
             <div>
-              <label className="block text-xs uppercase font-semibold text-charcoal/70 mb-1">
+              <label className="block text-xs font-bold text-charcoal/70 mb-1">
                 Seating Capacity
               </label>
               <input
@@ -473,63 +507,65 @@ function AdminTablesPage() {
         </div>
       )}
 
-      {/* QR Preview Modal */}
+      {/* QR Preview Modal — Luxury Tent Card Preview */}
       {qrPreviewTable && (
         <div className="fixed inset-0 z-50 bg-charcoal/70 flex items-center justify-center p-4">
-          <div className="bg-ivory border-2 border-gold max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-gold/30 pb-2">
-              <div className="flex items-center gap-2 text-wine font-serif text-xl font-bold">
-                <QrCode className="w-5 h-5 text-burgundy" />
+          <div className="bg-ivory rounded-3xl border-2 border-gold max-w-sm w-full overflow-hidden text-center shadow-2xl">
+            <div className="bg-wine text-ivory px-6 py-4 flex justify-between items-center border-b-2 border-gold/60">
+              <div className="flex items-center gap-2 font-serif text-xl font-bold text-gold">
+                <QrCode className="w-5 h-5" />
                 <span>{qrPreviewTable.displayName}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setQrPreviewTable(null)}
-                className="text-charcoal/60 hover:text-charcoal"
+                className="text-ivory/75 hover:text-gold"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border border-gold/50 inline-block">
-              {qrPreviewBlobUrl ? (
-                <img
-                  src={qrPreviewBlobUrl}
-                  alt={`QR for ${qrPreviewTable.displayName}`}
-                  className="w-56 h-56 mx-auto"
-                />
-              ) : (
-                <div className="w-56 h-56 flex items-center justify-center text-xs text-charcoal/60">
-                  Generating QR...
-                </div>
-              )}
-            </div>
+            <div className="p-6 space-y-4">
+              <div className="bg-white p-4 rounded-2xl border-2 border-gold/60 inline-block shadow-sm">
+                {qrPreviewBlobUrl ? (
+                  <img
+                    src={qrPreviewBlobUrl}
+                    alt={`QR for ${qrPreviewTable.displayName}`}
+                    className="w-56 h-56 mx-auto"
+                  />
+                ) : (
+                  <div className="w-56 h-56 flex items-center justify-center text-xs text-charcoal/60">
+                    Generating QR...
+                  </div>
+                )}
+              </div>
 
-            <p className="text-[11px] text-charcoal/70 break-all bg-cream p-2 border border-gold/25">
-              {qrPreviewTable.dineInUrl}
-            </p>
+              <p className="text-[11px] text-charcoal/70 break-all bg-cream rounded-xl p-2.5 border border-gold/25">
+                {qrPreviewTable.dineInUrl}
+              </p>
 
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  downloadBlob(
-                    `/tables/${qrPreviewTable._id}/qr-image`,
-                    `KaranDeep-Table-${padTableNumber(qrPreviewTable.tableNumber)}-QR.png`
-                  )
-                }
-                className="flex-1 py-2.5 bg-burgundy text-ivory text-xs uppercase tracking-wider font-semibold inline-flex items-center justify-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" /> Download PNG
-              </button>
-              <a
-                href={`/dine-in?tableToken=${encodeURIComponent(qrPreviewTable.qrToken)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2.5 rounded-full border border-burgundy text-burgundy text-xs font-bold inline-flex items-center gap-1"
-              >
-                <ExternalLink className="w-3.5 h-3.5" /> Open Link
-              </a>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadBlob(
+                      `/tables/${qrPreviewTable._id}/qr-image`,
+                      `KaranDeep-Table-${padTableNumber(qrPreviewTable.tableNumber)}-QR.png`
+                    )
+                  }
+                  className="flex-1 py-2.5 rounded-full bg-burgundy text-ivory hover:bg-wine text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download PNG
+                </button>
+                <a
+                  href={`/dine-in?tableToken=${encodeURIComponent(qrPreviewTable.qrToken)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-4 py-2.5 rounded-full border border-burgundy text-burgundy text-xs font-bold inline-flex items-center gap-1 hover:bg-burgundy/5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open Link
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -540,7 +576,7 @@ function AdminTablesPage() {
         <div className="fixed inset-0 z-50 bg-charcoal/60 flex items-center justify-center p-4">
           <form
             onSubmit={handleCloseSession}
-            className="bg-white border-2 border-gold max-w-md w-full p-6 space-y-4 shadow-2xl"
+            className="bg-white rounded-3xl border-2 border-gold max-w-md w-full p-6 space-y-4 shadow-2xl"
           >
             <h3 className="font-serif text-2xl text-wine">
               Close {closeSessionModal.displayName} Session

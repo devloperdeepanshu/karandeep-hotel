@@ -121,7 +121,7 @@ function buildOrderConfirmationText(order, settings) {
   const itemLines = (order.items || [])
     .map((it) => {
       const varPart = it.variantLabel ? ` (${it.variantLabel})` : '';
-      return `• ${it.quantity}× ${it.nameSnapshot}${varPart} — ${formatMoney(it.lineTotal)}`;
+      return `• ${it.quantity}× ${it.nameSnapshot}${varPart}`;
     })
     .join('\n');
 
@@ -134,21 +134,16 @@ function buildOrderConfirmationText(order, settings) {
     `🧾 *Order ID:* ${order.orderNumber}`,
     `📍 *Mode:* ${modeLabel}`,
     '',
-    '*Your Order:*',
+    '*Dishes Ordered:*',
     itemLines,
     '',
-    `Subtotal: ${formatMoney(order.subtotal)}`,
+    `💳 *Billing:* Final payable amount will be shared at the counter (your official PDF bill arrives here once payment is completed).`,
+    '',
+    `🔗 *Live Kitchen Status:*`,
+    `${frontendUrl}/track/${order.orderNumber}`,
+    '',
+    `📍 ${settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar'}`,
   ];
-
-  if (order.deliveryCharge > 0) {
-    lines.push(`Delivery Fee: ${formatMoney(order.deliveryCharge)}`);
-  }
-  lines.push(`💰 *Total Payable:* ${formatMoney(order.grandTotal)}`);
-  lines.push('');
-  lines.push(`🔗 *Live Kitchen Status:*`);
-  lines.push(`${frontendUrl}/track/${order.orderNumber}`);
-  lines.push('');
-  lines.push(`📍 ${settings?.address || 'SCF 38-39, Sector 15 Main Road, Defence Colony, Hisar'}`);
   return lines.join('\n');
 }
 

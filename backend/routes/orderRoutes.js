@@ -477,7 +477,7 @@ router.patch('/:id/status', requireAdminAuth, async (req, res) => {
     });
     await order.save();
 
-    // Sync dining session, auto-send WhatsApp bill on completion, and clear table when done
+    // Sync dining session & clear table when all orders finish; send WhatsApp bill ONLY if paid
     let tableCleared = false;
     const io = req.app.get('io');
 
@@ -487,7 +487,11 @@ router.patch('/:id/status', requireAdminAuth, async (req, res) => {
         io,
       });
       tableCleared = reconciled.tableCleared;
-    } else if (status === 'Completed' && prevStatus !== 'Completed') {
+    } else if (
+      status === 'Completed' &&
+      prevStatus !== 'Completed' &&
+      order.paymentStatus === 'PAID'
+    ) {
       const alreadySentBill = await WhatsAppLog.exists({
         orderNumber: order.orderNumber,
         eventType: 'ORDER_BILL',

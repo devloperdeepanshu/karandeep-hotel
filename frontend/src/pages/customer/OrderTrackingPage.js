@@ -224,14 +224,16 @@ function OrderTrackingPage() {
                   >
                     <Star className="w-3.5 h-3.5 fill-current" /> Rate Meal
                   </Link>
-                  <a
-                    href={`${BACKEND_ORIGIN}/api/orders/${encodeURIComponent(order.orderNumber)}/invoice-pdf`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-4 py-2 rounded-full border border-gold/60 text-gold hover:bg-gold/10 text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Invoice PDF
-                  </a>
+                  {order.paymentStatus === 'PAID' && (
+                    <a
+                      href={`${BACKEND_ORIGIN}/api/orders/${encodeURIComponent(order.orderNumber)}/invoice-pdf`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-4 py-2 rounded-full border border-gold/60 text-gold hover:bg-gold/10 text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Invoice PDF
+                    </a>
+                  )}
                   <a
                     href={waShareUrl}
                     target="_blank"
@@ -321,10 +323,12 @@ function OrderTrackingPage() {
               </div>
             </div>
 
-            {/* Itemized Snapshot Bill */}
+            {/* Order Summary / Bill Details (Full totals unlock once paid at counter) */}
             <div className="bg-white rounded-3xl border border-gold/35 p-6 shadow-card">
               <div className="flex items-center justify-between border-b border-cream pb-3 mb-4">
-                <h3 className="font-serif text-2xl text-wine font-bold">Order Bill Details</h3>
+                <h3 className="font-serif text-2xl text-wine font-bold">
+                  {order.paymentStatus === 'PAID' ? 'Final Paid Bill' : 'Dishes Ordered'}
+                </h3>
                 <span className="text-xs px-3 py-1 rounded-full bg-cream font-bold text-burgundy">
                   {order.paymentMethod} • {order.paymentStatus}
                 </span>
@@ -332,7 +336,7 @@ function OrderTrackingPage() {
 
               <div className="space-y-2.5 text-sm">
                 {order.items.map((item, idx) => (
-                  <div key={idx} className="flex justify-between border-b border-cream pb-2">
+                  <div key={idx} className="flex justify-between items-center border-b border-cream pb-2">
                     <div>
                       <p className="font-bold text-charcoal">
                         {item.nameSnapshot}
@@ -340,37 +344,56 @@ function OrderTrackingPage() {
                           <span className="text-xs text-burgundy"> ({item.variantLabel})</span>
                         )}
                       </p>
-                      <p className="text-xs text-charcoal/60">
-                        {formatINR(item.priceSnapshot)} × {item.quantity}
-                      </p>
+                      {order.paymentStatus === 'PAID' ? (
+                        <p className="text-xs text-charcoal/60">
+                          {formatINR(item.priceSnapshot)} × {item.quantity}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-charcoal/60">
+                          Quantity: {item.quantity}
+                        </p>
+                      )}
                     </div>
-                    <span className="font-extrabold">{formatINR(item.lineTotal)}</span>
+                    {order.paymentStatus === 'PAID' ? (
+                      <span className="font-extrabold">{formatINR(item.lineTotal)}</span>
+                    ) : (
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cream text-wine">
+                        {item.quantity}×
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-cream space-y-1.5 text-sm max-w-xs ml-auto">
-                <div className="flex justify-between text-charcoal/75">
-                  <span>Subtotal</span>
-                  <span>{formatINR(order.subtotal)}</span>
-                </div>
-                {order.discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Discount</span>
-                    <span>-{formatINR(order.discountAmount)}</span>
-                  </div>
-                )}
-                {order.deliveryCharge > 0 && (
+              {order.paymentStatus === 'PAID' ? (
+                <div className="mt-4 pt-3 border-t border-cream space-y-1.5 text-sm max-w-xs ml-auto">
                   <div className="flex justify-between text-charcoal/75">
-                    <span>Delivery Charge</span>
-                    <span>{formatINR(order.deliveryCharge)}</span>
+                    <span>Subtotal</span>
+                    <span>{formatINR(order.subtotal)}</span>
                   </div>
-                )}
-                <div className="flex justify-between font-extrabold text-wine text-base pt-2 border-t border-gold/30">
-                  <span>Grand Total</span>
-                  <span>{formatINR(order.grandTotal)}</span>
+                  {order.discountAmount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Discount</span>
+                      <span>-{formatINR(order.discountAmount)}</span>
+                    </div>
+                  )}
+                  {order.deliveryCharge > 0 && (
+                    <div className="flex justify-between text-charcoal/75">
+                      <span>Delivery Charge</span>
+                      <span>{formatINR(order.deliveryCharge)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-extrabold text-wine text-base pt-2 border-t border-gold/30">
+                    <span>Total Paid</span>
+                    <span>{formatINR(order.grandTotal)}</span>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-4 rounded-2xl bg-cream/70 border border-gold/30 p-4 text-xs text-charcoal/85 leading-relaxed">
+                  <strong className="text-wine block text-sm mb-0.5">Bill Settled at Counter</strong>
+                  Our team will share your final payable bill at the counter. Once payment is completed, your itemized bill &amp; PDF receipt will appear here and arrive on WhatsApp automatically.
+                </div>
+              )}
             </div>
           </div>
         )}
