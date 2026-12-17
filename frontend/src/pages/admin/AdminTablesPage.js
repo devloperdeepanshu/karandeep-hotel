@@ -19,6 +19,8 @@ import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, formatDateTime, padTableNumber } from '../../utils/format';
+import { useSettings } from '../../context/SettingsContext';
+import { preparePrinter, printPaymentBill } from '../../utils/bluetoothPrinter';
 
 const TABLE_STATUS_STYLES = {
   Available: 'bg-emerald-50 text-emerald-900 border-emerald-300',
@@ -37,6 +39,7 @@ const TABLE_STATUS_DOT = {
 };
 
 function AdminTablesPage() {
+  const { settings } = useSettings();
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -182,8 +185,10 @@ function AdminTablesPage() {
   async function handleCloseSession(e) {
     e.preventDefault();
     if (!closeSessionModal?.currentSession) return;
+    // Bluetooth device picker needs a user gesture, so connect the printer first.
+    const printer = await preparePrinter();
     try {
-      await api.post(`/sessions/${closeSessionModal.currentSession._id}/close`, {
+      const { data } = await api.post(`/sessions/${closeSessionModal.currentSession._id}/close`, {
         paymentMethod: closePayMethod,
         transactionRef: closePayRef,
         markPaid: true,
@@ -191,6 +196,18 @@ function AdminTablesPage() {
       setCloseSessionModal(null);
       setClosePayRef('');
       fetchTables();
+      if (printer.ready) {
+        const result = await printPaymentBill(data.orders, settings, {
+          sessionCode: data.session?.sessionCode,
+          paymentMethod: closePayMethod,
+          paymentRef: closePayRef,
+        });
+        if (!result.printed) {
+          alert(`Payment saved, but the bill could not be printed: ${result.error}`);
+        }
+      } else if (printer.reason && !['cancelled', 'unsupported'].includes(printer.reason)) {
+        alert(`Payment saved. Bluetooth printer unavailable: ${printer.reason}`);
+      }
     } catch (err) {
       alert(err.response?.data?.message || 'Could not close dining session');
     }

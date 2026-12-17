@@ -159,7 +159,7 @@ router.post('/:id/close', requireAdminAuth, requireRoles('OWNER', 'MANAGER'), as
       }
     }
 
-    return res.json({ session, table });
+    return res.json({ session, table, orders: billableOrders });
   } catch (err) {
     return res.status(500).json({ message: 'Failed to close dining session', error: err.message });
   }

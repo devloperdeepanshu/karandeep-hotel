@@ -21,6 +21,8 @@ import { getSocket } from '../../services/socket';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import LuxuryLoader from '../../components/common/LuxuryLoader';
 import { formatINR, formatTimeOnly, padTableNumber } from '../../utils/format';
+import { useSettings } from '../../context/SettingsContext';
+import { preparePrinter, printPaymentBill } from '../../utils/bluetoothPrinter';
 
 const STATUS_BADGE = {
   'New Order': 'bg-amber-100 text-amber-950 border-amber-300',
@@ -299,6 +301,7 @@ function AdminOrdersPage() {
   const [error, setError] = useState('');
   const [activeFilter, setActiveFilter] = useState(isStaff ? 'NEW' : 'ALL');
   const [search, setSearch] = useState('');
+  const { settings } = useSettings();
   const [paymentModalOrder, setPaymentModalOrder] = useState(null);
   const [payMethod, setPayMethod] = useState('CASH');
   const [payRef, setPayRef] = useState('');
@@ -429,6 +432,8 @@ function AdminOrdersPage() {
     e.preventDefault();
     if (!paymentModalOrder) return;
     setBusyId(paymentModalOrder._id);
+    // Bluetooth device picker needs a user gesture, so connect the printer first.
+    const printer = await preparePrinter();
     try {
       const { data } = await api.post(`/orders/${paymentModalOrder._id}/payment`, {
         method: payMethod,
@@ -437,6 +442,15 @@ function AdminOrdersPage() {
       setOrders((prev) => prev.map((o) => (o._id === paymentModalOrder._id ? data.order : o)));
       setPaymentModalOrder(null);
       setPayRef('');
+      if (printer.ready) {
+        const result = await printPaymentBill([data.order], settings, {
+          paymentMethod: payMethod,
+          paymentRef: payRef,
+        });
+        if (!result.printed) {
+          alert(`Payment saved, but the bill could not be printed: ${result.error}`);
+        }
+      }
     } catch (err) {
       alert(err.response?.data?.message || 'Could not record payment');
     } finally {
